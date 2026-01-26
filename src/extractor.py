@@ -154,7 +154,125 @@ def extract_from_syndication(username: str, tweet_id: str) -> Optional[Tweet]:
     return None
 
 
-def extract_from_vxtwitter(username: str, tweet_id: str) -> Optional[Tweet]:
+def extract_full_article(tweet_url: str, headless: bool = True) -> Optional[str]:
+    """
+    Extract full article content from a Twitter Article by navigating to the tweet
+    and clicking through to the article.
+
+    Returns the full article text or None if extraction fails.
+    """
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=headless)
+            context = browser.new_context(
+                user_agent=random.choice(USER_AGENTS),
+                viewport={"width": 1280, "height": 900},
+                locale="en-US",
+            )
+            page = context.new_page()
+
+            try:
+                # Go to the tweet
+                page.goto(tweet_url, wait_until="domcontentloaded", timeout=30000)
+                time.sleep(4)
+
+                # Try to close any dialogs
+                for selector in ['[aria-label="Close"]', 'button[aria-label="Close"]']:
+                    try:
+                        btn = page.query_selector(selector)
+                        if btn:
+                            btn.click()
+                            time.sleep(0.5)
+                    except Exception:
+                        pass
+
+                # Check if article content is already visible (twitterArticleRichTextView)
+                article_content = page.query_selector('[data-testid="twitterArticleRichTextView"]')
+                if article_content:
+                    # Article is already expanded on the page
+                    pass
+                else:
+                    # Look for article link and click it
+                    article_link = page.query_selector('a[href*="/article/"]')
+                    if not article_link:
+                        return None
+
+                    article_link.click()
+                    time.sleep(5)
+
+                # Scroll to load more content
+                for _ in range(5):
+                    page.evaluate("window.scrollBy(0, 1000)")
+                    time.sleep(0.8)
+
+                # Extract article content - try specific Twitter article elements first
+                content = page.evaluate("""
+                () => {
+                    // First try the Twitter article rich text view
+                    const articleView = document.querySelector('[data-testid="twitterArticleRichTextView"]');
+                    if (articleView) {
+                        return articleView.innerText;
+                    }
+
+                    // Try longform rich text component
+                    const longform = document.querySelector('[data-testid="longformRichTextComponent"]');
+                    if (longform) {
+                        return longform.innerText;
+                    }
+
+                    // Fallback: filter article elements
+                    const unwantedTexts = [
+                        'Don\\'t miss what',
+                        'People on X are',
+                        'Log in',
+                        'Sign up',
+                        'See new posts',
+                        'Conversation',
+                        'Post your reply',
+                        'Relevant people',
+                        'What\\'s happening',
+                    ];
+
+                    let result = [];
+
+                    const articles = document.querySelectorAll('article');
+                    for (const article of articles) {
+                        const text = article.innerText;
+                        if (text.length < 100) continue;
+
+                        const lines = text.split('\\n').filter(line => {
+                            const trimmed = line.trim();
+                            if (trimmed.length < 2) return false;
+                            if (/^\\d+$/.test(trimmed)) return false;
+                            if (/^[\\d\\.]+[KMB]?$/.test(trimmed)) return false;
+                            for (const unwanted of unwantedTexts) {
+                                if (trimmed.startsWith(unwanted)) return false;
+                            }
+                            return true;
+                        });
+
+                        if (lines.length > 5) {
+                            result.push(lines.join('\\n'));
+                        }
+                    }
+
+                    return result.join('\\n\\n');
+                }
+                """)
+
+                if content and len(content) > 500:
+                    return content.strip()
+
+                return None
+
+            finally:
+                browser.close()
+
+    except Exception:
+        return None
+
+
+def extract_from_vxtwitter(username: str, tweet_id: str, extract_full_article_content: bool = True) -> Optional[Tweet]:
     """
     Extract tweet using vxtwitter/fxtwitter API.
     These are public services that provide tweet data.
@@ -187,8 +305,17 @@ def extract_from_vxtwitter(username: str, tweet_id: str) -> Optional[Tweet]:
                     preview_text = article.get("preview_text", "")
                     article_image = article.get("image", "")
 
-                    # Combine title and preview for the text
-                    if title and preview_text:
+                    # Try to extract full article content
+                    full_article_text = None
+                    if extract_full_article_content:
+                        tweet_url = f"https://x.com/{username}/status/{tweet_id}"
+                        full_article_text = extract_full_article(tweet_url, headless=True)
+
+                    if full_article_text:
+                        # Use the full article content
+                        text = full_article_text
+                    elif title and preview_text:
+                        # Fallback to title + preview
                         text = f"**{title}**\n\n{preview_text}"
                     elif title:
                         text = f"**{title}**"
