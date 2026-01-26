@@ -53,8 +53,51 @@ def download_image_as_base64(url: str) -> Optional[str]:
         return None
 
 
+def embed_images_in_html(html: str, embed: bool = True) -> str:
+    """
+    Process HTML to embed images as base64 data URIs.
+    Returns HTML with img src attributes replaced with base64 data.
+    """
+    if not embed or not html:
+        return html
+
+    # Find all img tags and replace their src with base64
+    def replace_img(match):
+        full_tag = match.group(0)
+        src_match = re.search(r'src="([^"]+)"', full_tag)
+        if not src_match:
+            return full_tag
+
+        img_url = src_match.group(1)
+        # Skip if already base64
+        if img_url.startswith('data:'):
+            return full_tag
+
+        # Download and convert to base64
+        img_data = download_image_as_base64(img_url)
+        if img_data:
+            return full_tag.replace(f'src="{img_url}"', f'src="{img_data}"')
+        return full_tag
+
+    return re.sub(r'<img[^>]+>', replace_img, html)
+
+
 def prepare_tweet_for_template(tweet: Tweet, embed_images: bool = True) -> dict:
     """Prepare tweet data for template rendering."""
+    # Check if this is a Twitter Article with HTML content
+    is_article = bool(tweet.article_html)
+
+    # Prepare HTML content
+    if is_article and tweet.article_html:
+        # Use article HTML with embedded images
+        article_html = tweet.article_html
+        if embed_images:
+            article_html = embed_images_in_html(article_html, embed=True)
+        text_html = Markup(article_html)
+    else:
+        # Regular tweet - convert markdown to HTML
+        text_html = Markup(convert_markdown_to_html(tweet.text))
+
     data = {
         "id": tweet.id,
         "author_name": tweet.author_name,
@@ -62,7 +105,8 @@ def prepare_tweet_for_template(tweet: Tweet, embed_images: bool = True) -> dict:
         "author_avatar_url": tweet.author_avatar_url,
         "author_avatar_data": None,
         "text": tweet.text,
-        "text_html": Markup(convert_markdown_to_html(tweet.text)),
+        "text_html": text_html,
+        "is_article": is_article,
         "timestamp": tweet.timestamp,
         "timestamp_formatted": tweet.timestamp.strftime("%b %d, %Y · %I:%M %p"),
         "likes": tweet.likes,
@@ -87,15 +131,18 @@ def prepare_tweet_for_template(tweet: Tweet, embed_images: bool = True) -> dict:
             if avatar_data:
                 data["author_avatar_data"] = avatar_data
 
-        # Download and embed images
-        for img_url in tweet.images:
-            img_data = download_image_as_base64(img_url)
-            if img_data:
-                data["images"].append({"url": img_url, "data": img_data})
-            else:
-                data["images"].append({"url": img_url, "data": None})
+        # Download and embed images (for non-article tweets or cover images)
+        # For articles, images are already embedded in the HTML
+        if not is_article:
+            for img_url in tweet.images:
+                img_data = download_image_as_base64(img_url)
+                if img_data:
+                    data["images"].append({"url": img_url, "data": img_data})
+                else:
+                    data["images"].append({"url": img_url, "data": None})
     else:
-        data["images"] = [{"url": url, "data": None} for url in tweet.images]
+        if not is_article:
+            data["images"] = [{"url": url, "data": None} for url in tweet.images]
 
     # Process thread tweets recursively
     for thread_tweet in tweet.thread_tweets:

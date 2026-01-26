@@ -82,6 +82,51 @@
             word-wrap: break-word;
         }
 
+        /* Article-specific styles */
+        .tweet.article-mode .tweet-text {
+            white-space: normal;
+        }
+
+        .tweet.article-mode .tweet-text h2 {
+            font-size: 22px;
+            font-weight: 700;
+            margin: 24px 0 12px 0;
+            color: #0f1419;
+            line-height: 1.3;
+        }
+
+        .tweet.article-mode .tweet-text h2:first-child {
+            margin-top: 0;
+        }
+
+        .tweet.article-mode .tweet-text p {
+            margin: 0 0 16px 0;
+            font-size: 17px;
+            line-height: 1.6;
+        }
+
+        .tweet.article-mode .tweet-text strong {
+            font-weight: 700;
+        }
+
+        .tweet.article-mode .tweet-text a {
+            color: #1d9bf0;
+            text-decoration: none;
+        }
+
+        .tweet.article-mode .tweet-text a:hover {
+            text-decoration: underline;
+        }
+
+        .tweet.article-mode .tweet-text img,
+        .tweet.article-mode .tweet-text .article-image {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            margin: 20px auto;
+            border-radius: 12px;
+        }
+
         .tweet-images {
             margin: 12px 0;
         }
@@ -175,7 +220,7 @@
     </style>
 </head>
 <body>
-    <article class="tweet">
+    <article class="tweet{% if tweet.is_article %} article-mode{% endif %}">
         <header class="tweet-header">
             {% if tweet.author_avatar_data %}
                 <img src="{{ tweet.author_avatar_data }}" alt="{{ tweet.author_name }}" class="avatar">

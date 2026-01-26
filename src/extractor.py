@@ -154,12 +154,13 @@ def extract_from_syndication(username: str, tweet_id: str) -> Optional[Tweet]:
     return None
 
 
-def extract_full_article(tweet_url: str, headless: bool = True) -> Optional[str]:
+def extract_full_article(tweet_url: str, headless: bool = True) -> Optional[dict]:
     """
     Extract full article content from a Twitter Article by navigating to the tweet
     and clicking through to the article.
 
-    Returns the full article text or None if extraction fails.
+    Returns a dict with 'html' (formatted HTML), 'text' (plain text), and 'images' (list of URLs),
+    or None if extraction fails.
     """
     try:
         with sync_playwright() as p:
@@ -200,68 +201,142 @@ def extract_full_article(tweet_url: str, headless: bool = True) -> Optional[str]
                     article_link.click()
                     time.sleep(5)
 
-                # Scroll to load more content
-                for _ in range(5):
-                    page.evaluate("window.scrollBy(0, 1000)")
-                    time.sleep(0.8)
+                # Scroll to load more content - scroll more to get all images
+                for _ in range(10):
+                    page.evaluate("window.scrollBy(0, 800)")
+                    time.sleep(0.5)
 
-                # Extract article content - try specific Twitter article elements first
-                content = page.evaluate("""
+                # Scroll back to top
+                page.evaluate("window.scrollTo(0, 0)")
+                time.sleep(0.5)
+
+                # Extract article content with HTML structure and images
+                result = page.evaluate("""
                 () => {
-                    // First try the Twitter article rich text view
                     const articleView = document.querySelector('[data-testid="twitterArticleRichTextView"]');
-                    if (articleView) {
-                        return articleView.innerText;
+                    if (!articleView) {
+                        return null;
                     }
 
-                    // Try longform rich text component
-                    const longform = document.querySelector('[data-testid="longformRichTextComponent"]');
-                    if (longform) {
-                        return longform.innerText;
-                    }
-
-                    // Fallback: filter article elements
-                    const unwantedTexts = [
-                        'Don\\'t miss what',
-                        'People on X are',
-                        'Log in',
-                        'Sign up',
-                        'See new posts',
-                        'Conversation',
-                        'Post your reply',
-                        'Relevant people',
-                        'What\\'s happening',
-                    ];
-
-                    let result = [];
-
-                    const articles = document.querySelectorAll('article');
-                    for (const article of articles) {
-                        const text = article.innerText;
-                        if (text.length < 100) continue;
-
-                        const lines = text.split('\\n').filter(line => {
-                            const trimmed = line.trim();
-                            if (trimmed.length < 2) return false;
-                            if (/^\\d+$/.test(trimmed)) return false;
-                            if (/^[\\d\\.]+[KMB]?$/.test(trimmed)) return false;
-                            for (const unwanted of unwantedTexts) {
-                                if (trimmed.startsWith(unwanted)) return false;
+                    // Collect all images from the article
+                    const images = [];
+                    const imgElements = articleView.querySelectorAll('img');
+                    imgElements.forEach(img => {
+                        if (img.src && !img.src.includes('emoji') && !img.src.includes('profile_images')) {
+                            // Get highest quality version
+                            let src = img.src;
+                            // Twitter image URLs can have format=jpg&name=small, change to large
+                            if (src.includes('name=')) {
+                                src = src.replace(/name=\\w+/, 'name=large');
                             }
-                            return true;
-                        });
+                            if (!images.includes(src)) {
+                                images.push(src);
+                            }
+                        }
+                    });
 
-                        if (lines.length > 5) {
-                            result.push(lines.join('\\n'));
+                    // Build HTML preserving structure
+                    function processNode(node) {
+                        if (node.nodeType === Node.TEXT_NODE) {
+                            return node.textContent;
+                        }
+
+                        if (node.nodeType !== Node.ELEMENT_NODE) {
+                            return '';
+                        }
+
+                        const tag = node.tagName.toLowerCase();
+                        let children = Array.from(node.childNodes).map(processNode).join('');
+
+                        // Handle specific elements
+                        if (tag === 'img') {
+                            let src = node.src || '';
+                            if (src && !src.includes('emoji') && !src.includes('profile_images')) {
+                                if (src.includes('name=')) {
+                                    src = src.replace(/name=\\w+/, 'name=large');
+                                }
+                                return `<img src="${src}" class="article-image" />`;
+                            }
+                            return '';
+                        }
+
+                        // Check for heading styles (Twitter uses specific classes/styles)
+                        const fontSize = window.getComputedStyle(node).fontSize;
+                        const fontWeight = window.getComputedStyle(node).fontWeight;
+                        const isHeading = parseInt(fontSize) >= 20 || parseInt(fontWeight) >= 600;
+
+                        if (tag === 'span' || tag === 'div') {
+                            // Check if it's a heading based on styling
+                            if (isHeading && children.trim().length > 0 && children.trim().length < 200) {
+                                // Check if this looks like a section heading
+                                const text = children.trim();
+                                if (!text.includes('<') && parseInt(fontWeight) >= 600) {
+                                    return `<h2>${text}</h2>`;
+                                }
+                            }
+
+                            // Check for bold text
+                            if (parseInt(fontWeight) >= 600 && !children.includes('<h')) {
+                                return `<strong>${children}</strong>`;
+                            }
+
+                            return children;
+                        }
+
+                        if (tag === 'a') {
+                            const href = node.href || '';
+                            return `<a href="${href}">${children}</a>`;
+                        }
+
+                        if (tag === 'br') {
+                            return '<br/>';
+                        }
+
+                        // Block elements
+                        if (['p', 'div', 'section', 'article'].includes(tag)) {
+                            if (children.trim()) {
+                                // Check if content already has block elements
+                                if (children.includes('<h') || children.includes('<p>') || children.includes('<img')) {
+                                    return children;
+                                }
+                                return `<p>${children}</p>`;
+                            }
+                            return '';
+                        }
+
+                        return children;
+                    }
+
+                    // Get the HTML content
+                    let html = '';
+                    const blocks = articleView.children;
+                    for (const block of blocks) {
+                        const processed = processNode(block);
+                        if (processed.trim()) {
+                            html += processed + '\\n';
                         }
                     }
 
-                    return result.join('\\n\\n');
+                    // Clean up the HTML
+                    html = html
+                        .replace(/<p>\\s*<\\/p>/g, '')  // Remove empty paragraphs
+                        .replace(/(<br\\/>\\s*){3,}/g, '<br/><br/>')  // Limit consecutive breaks
+                        .replace(/<p>\\s*<br\\/>\\s*<\\/p>/g, '')  // Remove paragraphs with only breaks
+                        .trim();
+
+                    // Get plain text as fallback
+                    const text = articleView.innerText;
+
+                    return {
+                        html: html,
+                        text: text,
+                        images: images
+                    };
                 }
                 """)
 
-                if content and len(content) > 500:
-                    return content.strip()
+                if result and result.get('text') and len(result.get('text', '')) > 500:
+                    return result
 
                 return None
 
@@ -299,33 +374,38 @@ def extract_from_vxtwitter(username: str, tweet_id: str, extract_full_article_co
 
                 # Check if this is a Twitter Article
                 article = tweet_data.get("article")
+                article_html = None  # Store HTML separately for articles
                 if article:
                     # This is a Twitter Article - extract article content
                     title = article.get("title", "")
                     preview_text = article.get("preview_text", "")
                     article_image = article.get("image", "")
 
-                    # Try to extract full article content
-                    full_article_text = None
+                    # Try to extract full article content with HTML and images
+                    full_article_data = None
                     if extract_full_article_content:
                         tweet_url = f"https://x.com/{username}/status/{tweet_id}"
-                        full_article_text = extract_full_article(tweet_url, headless=True)
+                        full_article_data = extract_full_article(tweet_url, headless=True)
 
-                    if full_article_text:
-                        # Use the full article content
-                        text = full_article_text
+                    if full_article_data:
+                        # Use the full article content - prefer HTML if available
+                        article_html = full_article_data.get('html', '')
+                        text = full_article_data.get('text', '')
+                        # Get images from the article
+                        images = full_article_data.get('images', [])
+                        # Add article cover image if not already included
+                        if article_image and article_image not in images:
+                            images.insert(0, article_image)
                     elif title and preview_text:
                         # Fallback to title + preview
                         text = f"**{title}**\n\n{preview_text}"
+                        images = [article_image] if article_image else []
                     elif title:
                         text = f"**{title}**"
+                        images = [article_image] if article_image else []
                     else:
                         text = preview_text or tweet_data.get("text", "")
-
-                    # Get images - article image + any other media
-                    images = []
-                    if article_image:
-                        images.append(article_image)
+                        images = [article_image] if article_image else []
                 else:
                     text = tweet_data.get("text", "")
                     images = None  # Will be populated below
@@ -417,6 +497,7 @@ def extract_from_vxtwitter(username: str, tweet_id: str, extract_full_article_co
                     images=images,
                     videos=[],
                     url=f"https://x.com/{username}/status/{tweet_id}",
+                    article_html=article_html,
                 )
 
         except Exception:

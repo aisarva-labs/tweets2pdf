@@ -25,6 +25,7 @@ class Tweet:
     is_thread: bool = False
     thread_tweets: List['Tweet'] = field(default_factory=list)
     url: str = ""
+    article_html: Optional[str] = None  # HTML content for Twitter Articles
 
     def to_dict(self) -> dict:
         """Convert tweet to dictionary for JSON serialization."""
@@ -45,6 +46,7 @@ class Tweet:
             "is_thread": self.is_thread,
             "thread_tweets": [t.to_dict() for t in self.thread_tweets],
             "url": self.url,
+            "article_html": self.article_html,
         }
 
     @classmethod
@@ -70,6 +72,7 @@ class Tweet:
             is_thread=data.get("is_thread", False),
             thread_tweets=thread_tweets,
             url=data.get("url", ""),
+            article_html=data.get("article_html"),
         )
 
 
