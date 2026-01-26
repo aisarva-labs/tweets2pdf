@@ -1,0 +1,74 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  EC2_HOST: ${{ secrets.EC2_HOST }}
+  EC2_USER: threadsnap
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy to EC2
+        run: |
+          # Create deployment package
+          tar -czf deploy.tar.gz \
+            --exclude='.git' \
+            --exclude='terraform' \
+            --exclude='.github' \
+            --exclude='*.pyc' \
+            --exclude='__pycache__' \
+            --exclude='.env' \
+            --exclude='*.pem' \
+            .
+
+          # Upload to server
+          scp -i ~/.ssh/deploy_key deploy.tar.gz ${EC2_USER}@${EC2_HOST}:/tmp/
+
+          # Deploy on server
+          ssh -i ~/.ssh/deploy_key ${EC2_USER}@${EC2_HOST} << 'ENDSSH'
+            cd /opt/threadsnap
+
+            # Backup current version
+            sudo cp -r app app.backup.$(date +%Y%m%d_%H%M%S) 2>/dev/null || true
+
+            # Extract new version
+            cd app
+            sudo tar -xzf /tmp/deploy.tar.gz
+            sudo chown -R threadsnap:threadsnap .
+
+            # Install any new dependencies
+            source venv/bin/activate
+            pip install -r requirements.txt --quiet
+
+            # Restart the service
+            sudo systemctl restart threadsnap
+
+            # Wait and check health
+            sleep 5
+            curl -s http://localhost:5000/api/health || echo "Health check pending..."
+
+            # Cleanup
+            rm /tmp/deploy.tar.gz
+          ENDSSH
+
+      - name: Verify deployment
+        run: |
+          sleep 10
+          curl -sf http://${{ secrets.EC2_HOST }}/api/health || exit 1
+          echo "Deployment successful!"
