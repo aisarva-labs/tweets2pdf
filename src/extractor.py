@@ -154,6 +154,176 @@ def extract_from_syndication(username: str, tweet_id: str) -> Optional[Tweet]:
     return None
 
 
+_ARTICLE_EXTRACT_JS = r'''
+() => {
+    const articleView = document.querySelector('[data-testid="twitterArticleRichTextView"]');
+    if (!articleView) {
+        return null;
+    }
+
+    // Try to find the article title - it's displayed above the article body
+    let articleTitle = '';
+    let parent = articleView.parentElement;
+    const candidates = [];
+
+    for (let level = 0; level < 5 && parent; level++) {
+        for (const sib of parent.children) {
+            if (sib === articleView || sib.contains(articleView)) continue;
+
+            const text = (sib.innerText || '').trim();
+            if (text.length >= 20 && text.length < 300) {
+                // Skip timestamps and stats
+                if (text.includes('AM ') || text.includes('PM ') || text.includes('Views')) continue;
+                // Skip promo text
+                if (text.includes('upgrade') || text.includes('Premium')) continue;
+                // Skip author handles
+                if (text.includes('@')) continue;
+
+                // Require enough letters (not just numbers)
+                let letterCount = 0;
+                for (const c of text) {
+                    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) letterCount++;
+                }
+                if (letterCount < 10) continue;
+
+                candidates.push({ text, level });
+            }
+        }
+        parent = parent.parentElement;
+        if (parent && parent.tagName === 'BODY') break;
+    }
+
+    // Pick the best candidate - prefer closer to article, then longer text
+    if (candidates.length > 0) {
+        candidates.sort((a, b) => {
+            if (a.level !== b.level) return a.level - b.level;
+            return b.text.length - a.text.length;
+        });
+        articleTitle = candidates[0].text;
+    }
+
+    // Collect all images from the article
+    const images = [];
+    const imgElements = articleView.querySelectorAll('img');
+    imgElements.forEach(img => {
+        if (img.src && !img.src.includes('emoji') && !img.src.includes('profile_images')) {
+            let src = img.src;
+            if (src.includes('name=')) {
+                src = src.replace(/name=[a-z]+/i, 'name=large');
+            }
+            if (!images.includes(src)) {
+                images.push(src);
+            }
+        }
+    });
+
+    // Build HTML preserving structure
+    function processNode(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+            return node.textContent;
+        }
+
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+            return '';
+        }
+
+        const tag = node.tagName.toLowerCase();
+        let children = Array.from(node.childNodes).map(processNode).join('');
+
+        // Handle specific elements
+        if (tag === 'img') {
+            let src = node.src || '';
+            if (src && !src.includes('emoji') && !src.includes('profile_images')) {
+                if (src.includes('name=')) {
+                    src = src.replace(/name=[a-z]+/i, 'name=large');
+                }
+                return '<img src="' + src + '" class="article-image" />';
+            }
+            return '';
+        }
+
+        // Check for heading styles (Twitter uses specific classes/styles)
+        const fontSize = window.getComputedStyle(node).fontSize;
+        const fontWeight = window.getComputedStyle(node).fontWeight;
+        const isHeading = parseInt(fontSize) >= 20 || parseInt(fontWeight) >= 600;
+
+        if (tag === 'span' || tag === 'div') {
+            // Check if it's a heading based on styling
+            if (isHeading && children.trim().length > 0 && children.trim().length < 200) {
+                // Check if this looks like a section heading
+                const text = children.trim();
+                if (!text.includes('<') && parseInt(fontWeight) >= 600) {
+                    return '<h2>' + text + '</h2>';
+                }
+            }
+
+            // Check for bold text
+            if (parseInt(fontWeight) >= 600 && !children.includes('<h')) {
+                return '<strong>' + children + '</strong>';
+            }
+
+            return children;
+        }
+
+        if (tag === 'a') {
+            const href = node.href || '';
+            return '<a href="' + href + '">' + children + '</a>';
+        }
+
+        if (tag === 'br') {
+            return '<br/>';
+        }
+
+        // Block elements
+        if (['p', 'div', 'section', 'article'].includes(tag)) {
+            if (children.trim()) {
+                // Check if content already has block elements
+                if (children.includes('<h') || children.includes('<p>') || children.includes('<img')) {
+                    return children;
+                }
+                return '<p>' + children + '</p>';
+            }
+            return '';
+        }
+
+        return children;
+    }
+
+    // Get the HTML content
+    let html = '';
+    const blocks = articleView.children;
+    for (const block of blocks) {
+        const processed = processNode(block);
+        if (processed.trim()) {
+            html += processed + '\n';
+        }
+    }
+
+    // Clean up the HTML
+    html = html
+        .replace(/<p>\s*<\/p>/g, '')  // Remove empty paragraphs
+        .replace(/(<br\/>\s*){3,}/g, '<br/><br/>')  // Limit consecutive breaks
+        .replace(/<p>\s*<br\/>\s*<\/p>/g, '')  // Remove paragraphs with only breaks
+        .trim();
+
+    // Get plain text as fallback
+    const text = articleView.innerText;
+
+    // Prepend title as H1 if found
+    if (articleTitle) {
+        html = '<h1 class="article-title">' + articleTitle + '</h1>\n' + html;
+    }
+
+    return {
+        html: html,
+        text: articleTitle ? articleTitle + '\n\n' + text : text,
+        images: images,
+        title: articleTitle
+    };
+}
+'''
+
+
 def extract_full_article(tweet_url: str, headless: bool = True) -> Optional[dict]:
     """
     Extract full article content from a Twitter Article by navigating to the tweet
@@ -211,129 +381,7 @@ def extract_full_article(tweet_url: str, headless: bool = True) -> Optional[dict
                 time.sleep(0.5)
 
                 # Extract article content with HTML structure and images
-                result = page.evaluate("""
-                () => {
-                    const articleView = document.querySelector('[data-testid="twitterArticleRichTextView"]');
-                    if (!articleView) {
-                        return null;
-                    }
-
-                    // Collect all images from the article
-                    const images = [];
-                    const imgElements = articleView.querySelectorAll('img');
-                    imgElements.forEach(img => {
-                        if (img.src && !img.src.includes('emoji') && !img.src.includes('profile_images')) {
-                            // Get highest quality version
-                            let src = img.src;
-                            // Twitter image URLs can have format=jpg&name=small, change to large
-                            if (src.includes('name=')) {
-                                src = src.replace(/name=\\w+/, 'name=large');
-                            }
-                            if (!images.includes(src)) {
-                                images.push(src);
-                            }
-                        }
-                    });
-
-                    // Build HTML preserving structure
-                    function processNode(node) {
-                        if (node.nodeType === Node.TEXT_NODE) {
-                            return node.textContent;
-                        }
-
-                        if (node.nodeType !== Node.ELEMENT_NODE) {
-                            return '';
-                        }
-
-                        const tag = node.tagName.toLowerCase();
-                        let children = Array.from(node.childNodes).map(processNode).join('');
-
-                        // Handle specific elements
-                        if (tag === 'img') {
-                            let src = node.src || '';
-                            if (src && !src.includes('emoji') && !src.includes('profile_images')) {
-                                if (src.includes('name=')) {
-                                    src = src.replace(/name=\\w+/, 'name=large');
-                                }
-                                return `<img src="${src}" class="article-image" />`;
-                            }
-                            return '';
-                        }
-
-                        // Check for heading styles (Twitter uses specific classes/styles)
-                        const fontSize = window.getComputedStyle(node).fontSize;
-                        const fontWeight = window.getComputedStyle(node).fontWeight;
-                        const isHeading = parseInt(fontSize) >= 20 || parseInt(fontWeight) >= 600;
-
-                        if (tag === 'span' || tag === 'div') {
-                            // Check if it's a heading based on styling
-                            if (isHeading && children.trim().length > 0 && children.trim().length < 200) {
-                                // Check if this looks like a section heading
-                                const text = children.trim();
-                                if (!text.includes('<') && parseInt(fontWeight) >= 600) {
-                                    return `<h2>${text}</h2>`;
-                                }
-                            }
-
-                            // Check for bold text
-                            if (parseInt(fontWeight) >= 600 && !children.includes('<h')) {
-                                return `<strong>${children}</strong>`;
-                            }
-
-                            return children;
-                        }
-
-                        if (tag === 'a') {
-                            const href = node.href || '';
-                            return `<a href="${href}">${children}</a>`;
-                        }
-
-                        if (tag === 'br') {
-                            return '<br/>';
-                        }
-
-                        // Block elements
-                        if (['p', 'div', 'section', 'article'].includes(tag)) {
-                            if (children.trim()) {
-                                // Check if content already has block elements
-                                if (children.includes('<h') || children.includes('<p>') || children.includes('<img')) {
-                                    return children;
-                                }
-                                return `<p>${children}</p>`;
-                            }
-                            return '';
-                        }
-
-                        return children;
-                    }
-
-                    // Get the HTML content
-                    let html = '';
-                    const blocks = articleView.children;
-                    for (const block of blocks) {
-                        const processed = processNode(block);
-                        if (processed.trim()) {
-                            html += processed + '\\n';
-                        }
-                    }
-
-                    // Clean up the HTML
-                    html = html
-                        .replace(/<p>\\s*<\\/p>/g, '')  // Remove empty paragraphs
-                        .replace(/(<br\\/>\\s*){3,}/g, '<br/><br/>')  // Limit consecutive breaks
-                        .replace(/<p>\\s*<br\\/>\\s*<\\/p>/g, '')  // Remove paragraphs with only breaks
-                        .trim();
-
-                    // Get plain text as fallback
-                    const text = articleView.innerText;
-
-                    return {
-                        html: html,
-                        text: text,
-                        images: images
-                    };
-                }
-                """)
+                result = page.evaluate(_ARTICLE_EXTRACT_JS)
 
                 if result and result.get('text') and len(result.get('text', '')) > 500:
                     return result
