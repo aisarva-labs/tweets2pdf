@@ -617,6 +617,38 @@ def _extract_tweet_from_article(page, article_selector: str = 'article[data-test
     """, article_selector)
 
 
+def _dismiss_twitter_dialogs(page) -> None:
+    """Aggressively dismiss Twitter login/signup dialogs and popups."""
+    # Various selectors for close buttons and dismissable elements
+    close_selectors = [
+        '[aria-label="Close"]',
+        'button[aria-label="Close"]',
+        '[data-testid="xMigrationBottomBar"] [role="button"]',
+        '[data-testid="sheetDialog"] [aria-label="Close"]',
+        '[role="dialog"] [aria-label="Close"]',
+        'div[data-testid="BottomBar"] button',
+    ]
+
+    for selector in close_selectors:
+        try:
+            buttons = page.query_selector_all(selector)
+            for btn in buttons:
+                try:
+                    btn.click()
+                    time.sleep(0.3)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    # Try pressing Escape to close any modal
+    try:
+        page.keyboard.press("Escape")
+        time.sleep(0.3)
+    except Exception:
+        pass
+
+
 def extract_from_twitter_direct(
     username: str,
     tweet_id: str,
@@ -641,15 +673,8 @@ def extract_from_twitter_direct(
                 page.goto(normalized_url, wait_until="domcontentloaded", timeout=30000)
                 time.sleep(3)
 
-                # Try to close login dialogs
-                for selector in ['[aria-label="Close"]', 'button[aria-label="Close"]']:
-                    try:
-                        close_btn = page.query_selector(selector)
-                        if close_btn:
-                            close_btn.click()
-                            time.sleep(0.5)
-                    except Exception:
-                        pass
+                # Aggressively dismiss any login/signup dialogs
+                _dismiss_twitter_dialogs(page)
 
                 # Wait for tweet
                 try:
@@ -658,6 +683,9 @@ def extract_from_twitter_direct(
                     return None
 
                 time.sleep(1)
+
+                # Dismiss dialogs again after content loads
+                _dismiss_twitter_dialogs(page)
 
                 # Extract main tweet data
                 tweet_data = page.evaluate("""
@@ -731,10 +759,29 @@ def extract_from_twitter_direct(
                 if include_thread:
                     main_author_handle = tweet_data.get("author_handle", f"@{username}")
 
+                    # Try to click "Show replies" or similar buttons
+                    try:
+                        show_buttons = page.query_selector_all('button, [role="button"]')
+                        for btn in show_buttons:
+                            try:
+                                text = btn.inner_text().lower()
+                                if 'show' in text and ('repl' in text or 'more' in text):
+                                    btn.click()
+                                    time.sleep(1)
+                                    _dismiss_twitter_dialogs(page)
+                                    break
+                            except Exception:
+                                pass
+                    except Exception:
+                        pass
+
                     # Scroll to load more tweets and collect thread
-                    for scroll_attempt in range(5):  # Limit scrolls
-                        page.evaluate("window.scrollBy(0, 800)")
-                        time.sleep(1.5)
+                    for scroll_attempt in range(8):  # More scrolls for longer threads
+                        # Dismiss any popups before scrolling
+                        _dismiss_twitter_dialogs(page)
+
+                        page.evaluate("window.scrollBy(0, 600)")
+                        time.sleep(1)
 
                         # Get all tweet articles after the main one
                         thread_data = page.evaluate("""
