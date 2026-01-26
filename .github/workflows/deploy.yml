@@ -7,7 +7,7 @@ on:
 
 env:
   EC2_HOST: ${{ secrets.EC2_HOST }}
-  EC2_USER: threadsnap
+  EC2_USER: ubuntu
 
 jobs:
   deploy:
@@ -54,8 +54,7 @@ jobs:
             sudo chown -R threadsnap:threadsnap .
 
             # Install any new dependencies
-            source venv/bin/activate
-            pip install -r requirements.txt --quiet
+            sudo -u threadsnap bash -c 'cd /opt/threadsnap/app && source venv/bin/activate && pip install -r requirements.txt --quiet'
 
             # Restart the service
             sudo systemctl restart threadsnap
