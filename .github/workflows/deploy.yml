@@ -26,7 +26,7 @@ jobs:
 
       - name: Deploy to EC2
         run: |
-          # Create deployment package
+          # Create deployment package (ignore tar warning about changed files)
           tar -czf deploy.tar.gz \
             --exclude='.git' \
             --exclude='terraform' \
@@ -35,7 +35,8 @@ jobs:
             --exclude='__pycache__' \
             --exclude='.env' \
             --exclude='*.pem' \
-            .
+            --exclude='.claude' \
+            . || [[ $? -eq 1 ]]
 
           # Upload to server
           scp -i ~/.ssh/deploy_key deploy.tar.gz ${EC2_USER}@${EC2_HOST}:/tmp/
