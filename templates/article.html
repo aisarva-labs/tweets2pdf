@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ tweet.author_name }} on X</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.5;
+            color: #0f1419;
+            background: #fff;
+            max-width: 650px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .tweet {
+            border: 1px solid #e1e8ed;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 20px;
+            background: #fff;
+            page-break-inside: avoid;
+        }
+
+        .tweet-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            margin-right: 12px;
+            object-fit: cover;
+        }
+
+        .avatar-placeholder {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            margin-right: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .author-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .author-name {
+            font-weight: 700;
+            font-size: 15px;
+            color: #0f1419;
+        }
+
+        .author-handle {
+            color: #536471;
+            font-size: 14px;
+        }
+
+        .tweet-text {
+            font-size: 17px;
+            line-height: 1.5;
+            margin-bottom: 12px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .tweet-images {
+            margin: 12px 0;
+        }
+
+        .tweet-image {
+            max-width: 100%;
+            border-radius: 16px;
+            margin-bottom: 8px;
+        }
+
+        .tweet-footer {
+            padding-top: 12px;
+            border-top: 1px solid #e1e8ed;
+            color: #536471;
+            font-size: 14px;
+        }
+
+        .tweet-timestamp {
+            margin-bottom: 8px;
+        }
+
+        .tweet-stats {
+            display: flex;
+            gap: 20px;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-icon {
+            font-size: 16px;
+        }
+
+        .stat-value {
+            font-weight: 500;
+        }
+
+        .thread-connector {
+            display: flex;
+            justify-content: center;
+            margin: -10px 0;
+            position: relative;
+            z-index: 1;
+        }
+
+        .thread-line {
+            width: 2px;
+            height: 20px;
+            background: #cfd9de;
+        }
+
+        .source-link {
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e1e8ed;
+        }
+
+        .source-link a {
+            color: #1d9bf0;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .source-link a:hover {
+            text-decoration: underline;
+        }
+
+        @media print {
+            body {
+                padding: 20px;
+            }
+
+            .tweet {
+                border: 1px solid #ccc;
+                page-break-inside: avoid;
+            }
+
+            .source-link {
+                display: none;
+            }
+        }
+
+        @page {
+            size: A4;
+            margin: 2cm;
+        }
+    </style>
+</head>
+<body>
+    <article class="tweet">
+        <header class="tweet-header">
+            {% if tweet.author_avatar_data %}
+                <img src="{{ tweet.author_avatar_data }}" alt="{{ tweet.author_name }}" class="avatar">
+            {% elif tweet.author_avatar_url %}
+                <img src="{{ tweet.author_avatar_url }}" alt="{{ tweet.author_name }}" class="avatar">
+            {% else %}
+                <div class="avatar-placeholder">{{ tweet.author_name[0] | upper }}</div>
+            {% endif %}
+            <div class="author-info">
+                <span class="author-name">{{ tweet.author_name }}</span>
+                <span class="author-handle">{{ tweet.author_handle }}</span>
+            </div>
+        </header>
+
+        <div class="tweet-text">{{ tweet.text_html | safe }}</div>
+
+        {% if tweet.images %}
+        <div class="tweet-images">
+            {% for image in tweet.images %}
+                {% if image.data %}
+                    <img src="{{ image.data }}" alt="Tweet image" class="tweet-image">
+                {% elif image.url %}
+                    <img src="{{ image.url }}" alt="Tweet image" class="tweet-image">
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <footer class="tweet-footer">
+            <div class="tweet-timestamp">{{ tweet.timestamp_formatted }}</div>
+            {% if tweet.include_stats %}
+            <div class="tweet-stats">
+                <span class="stat">
+                    <span class="stat-icon">💬</span>
+                    <span class="stat-value">{{ tweet.replies_formatted }}</span>
+                </span>
+                <span class="stat">
+                    <span class="stat-icon">🔁</span>
+                    <span class="stat-value">{{ tweet.retweets_formatted }}</span>
+                </span>
+                <span class="stat">
+                    <span class="stat-icon">❤️</span>
+                    <span class="stat-value">{{ tweet.likes_formatted }}</span>
+                </span>
+                <span class="stat">
+                    <span class="stat-icon">👁</span>
+                    <span class="stat-value">{{ tweet.views_formatted }}</span>
+                </span>
+            </div>
+            {% endif %}
+        </footer>
+    </article>
+
+    {% if tweet.is_thread and tweet.thread_tweets %}
+        {% for thread_tweet in tweet.thread_tweets %}
+        <div class="thread-connector">
+            <div class="thread-line"></div>
+        </div>
+        <article class="tweet">
+            <header class="tweet-header">
+                {% if thread_tweet.author_avatar_data %}
+                    <img src="{{ thread_tweet.author_avatar_data }}" alt="{{ thread_tweet.author_name }}" class="avatar">
+                {% elif thread_tweet.author_avatar_url %}
+                    <img src="{{ thread_tweet.author_avatar_url }}" alt="{{ thread_tweet.author_name }}" class="avatar">
+                {% else %}
+                    <div class="avatar-placeholder">{{ thread_tweet.author_name[0] | upper }}</div>
+                {% endif %}
+                <div class="author-info">
+                    <span class="author-name">{{ thread_tweet.author_name }}</span>
+                    <span class="author-handle">{{ thread_tweet.author_handle }}</span>
+                </div>
+            </header>
+
+            <div class="tweet-text">{{ thread_tweet.text_html | safe }}</div>
+
+            {% if thread_tweet.images %}
+            <div class="tweet-images">
+                {% for image in thread_tweet.images %}
+                    {% if image.data %}
+                        <img src="{{ image.data }}" alt="Tweet image" class="tweet-image">
+                    {% elif image.url %}
+                        <img src="{{ image.url }}" alt="Tweet image" class="tweet-image">
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <footer class="tweet-footer">
+                <div class="tweet-timestamp">{{ thread_tweet.timestamp_formatted }}</div>
+            </footer>
+        </article>
+        {% endfor %}
+    {% endif %}
+
+    {% if tweet.url %}
+    <div class="source-link">
+        <a href="{{ tweet.url }}" target="_blank">View original on X</a>
+    </div>
+    {% endif %}
+</body>
+</html>

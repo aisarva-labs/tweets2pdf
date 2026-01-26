@@ -1,0 +1,145 @@
+/* Print-optimized CSS for Twitter PDF Converter */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    color: #0f1419;
+    background: #fff;
+    max-width: 650px;
+    margin: 0 auto;
+    padding: 40px 20px;
+}
+
+.tweet {
+    border: 1px solid #e1e8ed;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 20px;
+    background: #fff;
+    page-break-inside: avoid;
+}
+
+.tweet-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    margin-right: 12px;
+    object-fit: cover;
+}
+
+.avatar-placeholder {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    margin-right: 12px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.author-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.author-name {
+    font-weight: 700;
+    font-size: 15px;
+    color: #0f1419;
+}
+
+.author-handle {
+    color: #536471;
+    font-size: 14px;
+}
+
+.tweet-text {
+    font-size: 17px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.tweet-images {
+    margin: 12px 0;
+}
+
+.tweet-image {
+    max-width: 100%;
+    border-radius: 16px;
+    margin-bottom: 8px;
+}
+
+.tweet-footer {
+    padding-top: 12px;
+    border-top: 1px solid #e1e8ed;
+    color: #536471;
+    font-size: 14px;
+}
+
+.tweet-timestamp {
+    margin-bottom: 8px;
+}
+
+.tweet-stats {
+    display: flex;
+    gap: 20px;
+}
+
+.stat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.thread-connector {
+    display: flex;
+    justify-content: center;
+    margin: -10px 0;
+}
+
+.thread-line {
+    width: 2px;
+    height: 20px;
+    background: #cfd9de;
+}
+
+/* Print styles */
+@media print {
+    body {
+        padding: 0;
+        max-width: 100%;
+    }
+
+    .tweet {
+        border: 1px solid #ccc;
+        page-break-inside: avoid;
+        margin-bottom: 15px;
+    }
+
+    .source-link {
+        display: none;
+    }
+}
+
+@page {
+    size: A4;
+    margin: 2cm;
+}

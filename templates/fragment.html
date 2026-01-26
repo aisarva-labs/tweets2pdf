@@ -1,0 +1,75 @@
+<article class="tweet">
+    <header class="tweet-header">
+        {% if tweet.author_avatar_data %}
+            <img src="{{ tweet.author_avatar_data }}" alt="{{ tweet.author_name }}" class="avatar">
+        {% elif tweet.author_avatar_url %}
+            <img src="{{ tweet.author_avatar_url }}" alt="{{ tweet.author_name }}" class="avatar">
+        {% else %}
+            <div class="avatar-placeholder">{{ tweet.author_name[0] | upper }}</div>
+        {% endif %}
+        <div class="author-info">
+            <span class="author-name">{{ tweet.author_name }}</span>
+            <span class="author-handle">{{ tweet.author_handle }}</span>
+        </div>
+    </header>
+
+    <div class="tweet-text">{{ tweet.text_html | safe }}</div>
+
+    {% if tweet.images %}
+    <div class="tweet-images">
+        {% for image in tweet.images %}
+            {% if image.data %}
+                <img src="{{ image.data }}" alt="Tweet image" class="tweet-image">
+            {% elif image.url %}
+                <img src="{{ image.url }}" alt="Tweet image" class="tweet-image">
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <footer class="tweet-footer">
+        <div class="tweet-timestamp">{{ tweet.timestamp_formatted }}</div>
+        {% if tweet.include_stats %}
+        <div class="tweet-stats">
+            <span class="stat">💬 {{ tweet.replies_formatted }}</span>
+            <span class="stat">🔁 {{ tweet.retweets_formatted }}</span>
+            <span class="stat">❤️ {{ tweet.likes_formatted }}</span>
+            <span class="stat">👁 {{ tweet.views_formatted }}</span>
+        </div>
+        {% endif %}
+    </footer>
+</article>
+
+{% if tweet.is_thread and tweet.thread_tweets %}
+    {% for thread_tweet in tweet.thread_tweets %}
+    <article class="tweet thread-tweet">
+        <header class="tweet-header">
+            {% if thread_tweet.author_avatar_data %}
+                <img src="{{ thread_tweet.author_avatar_data }}" alt="{{ thread_tweet.author_name }}" class="avatar">
+            {% else %}
+                <div class="avatar-placeholder">{{ thread_tweet.author_name[0] | upper }}</div>
+            {% endif %}
+            <div class="author-info">
+                <span class="author-name">{{ thread_tweet.author_name }}</span>
+                <span class="author-handle">{{ thread_tweet.author_handle }}</span>
+            </div>
+        </header>
+
+        <div class="tweet-text">{{ thread_tweet.text_html | safe }}</div>
+
+        {% if thread_tweet.images %}
+        <div class="tweet-images">
+            {% for image in thread_tweet.images %}
+                {% if image.data %}
+                    <img src="{{ image.data }}" alt="Tweet image" class="tweet-image">
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <footer class="tweet-footer">
+            <div class="tweet-timestamp">{{ thread_tweet.timestamp_formatted }}</div>
+        </footer>
+    </article>
+    {% endfor %}
+{% endif %}

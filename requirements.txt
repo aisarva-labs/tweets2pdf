@@ -1,0 +1,25 @@
+# ThreadSnap - Twitter/X to PDF Converter
+
+# Web framework
+Flask>=3.0.0
+flask-cors>=4.0.0
+gunicorn>=21.0.0
+
+# Browser automation
+playwright>=1.40.0
+
+# Template engine
+Jinja2>=3.1.0
+
+# PDF generation
+weasyprint>=60.0
+
+# EPUB generation
+ebooklib>=0.18
+
+# CLI interface
+click>=8.1.0
+
+# Image handling
+Pillow>=10.0.0
+requests>=2.31.0

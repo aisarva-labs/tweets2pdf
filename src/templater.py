@@ -1,0 +1,128 @@
+"""HTML template rendering using Jinja2."""
+
+import base64
+import os
+from pathlib import Path
+from typing import Optional
+
+import requests
+from jinja2 import Environment, FileSystemLoader
+
+from .models import Tweet, format_number
+
+
+TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
+
+
+def get_jinja_env() -> Environment:
+    """Create Jinja2 environment with custom filters."""
+    env = Environment(
+        loader=FileSystemLoader(TEMPLATES_DIR),
+        autoescape=True,
+    )
+    env.filters["format_number"] = format_number
+    return env
+
+
+def download_image_as_base64(url: str) -> Optional[str]:
+    """Download an image and convert to base64 data URI."""
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+
+        content_type = response.headers.get("content-type", "image/jpeg")
+        if ";" in content_type:
+            content_type = content_type.split(";")[0]
+
+        b64_data = base64.b64encode(response.content).decode("utf-8")
+        return f"data:{content_type};base64,{b64_data}"
+    except Exception:
+        return None
+
+
+def prepare_tweet_for_template(tweet: Tweet, embed_images: bool = True) -> dict:
+    """Prepare tweet data for template rendering."""
+    data = {
+        "id": tweet.id,
+        "author_name": tweet.author_name,
+        "author_handle": tweet.author_handle,
+        "author_avatar_url": tweet.author_avatar_url,
+        "author_avatar_data": None,
+        "text": tweet.text,
+        "text_html": tweet.text.replace("\n", "<br>"),
+        "timestamp": tweet.timestamp,
+        "timestamp_formatted": tweet.timestamp.strftime("%b %d, %Y · %I:%M %p"),
+        "likes": tweet.likes,
+        "likes_formatted": format_number(tweet.likes),
+        "retweets": tweet.retweets,
+        "retweets_formatted": format_number(tweet.retweets),
+        "replies": tweet.replies,
+        "replies_formatted": format_number(tweet.replies),
+        "views": tweet.views,
+        "views_formatted": format_number(tweet.views),
+        "images": [],
+        "videos": tweet.videos,
+        "url": tweet.url,
+        "is_thread": tweet.is_thread,
+        "thread_tweets": [],
+    }
+
+    if embed_images:
+        # Download and embed avatar
+        if tweet.author_avatar_url:
+            avatar_data = download_image_as_base64(tweet.author_avatar_url)
+            if avatar_data:
+                data["author_avatar_data"] = avatar_data
+
+        # Download and embed images
+        for img_url in tweet.images:
+            img_data = download_image_as_base64(img_url)
+            if img_data:
+                data["images"].append({"url": img_url, "data": img_data})
+            else:
+                data["images"].append({"url": img_url, "data": None})
+    else:
+        data["images"] = [{"url": url, "data": None} for url in tweet.images]
+
+    # Process thread tweets recursively
+    for thread_tweet in tweet.thread_tweets:
+        data["thread_tweets"].append(
+            prepare_tweet_for_template(thread_tweet, embed_images)
+        )
+
+    return data
+
+
+def render_html(tweet: Tweet, embed_images: bool = True, include_stats: bool = True) -> str:
+    """
+    Render tweet as standalone HTML.
+
+    Args:
+        tweet: Tweet object to render
+        embed_images: Whether to embed images as base64
+        include_stats: Whether to include engagement stats
+
+    Returns:
+        Complete HTML document string
+    """
+    env = get_jinja_env()
+    template = env.get_template("article.html")
+
+    tweet_data = prepare_tweet_for_template(tweet, embed_images)
+    tweet_data["include_stats"] = include_stats
+
+    return template.render(tweet=tweet_data)
+
+
+def render_html_fragment(tweet: Tweet, embed_images: bool = True, include_stats: bool = True) -> str:
+    """
+    Render tweet as HTML fragment (no doctype, html, body tags).
+    Useful for embedding in other documents.
+    """
+    env = get_jinja_env()
+    template = env.get_template("fragment.html")
+
+    tweet_data = prepare_tweet_for_template(tweet, embed_images)
+    tweet_data["include_stats"] = include_stats
+
+    return template.render(tweet=tweet_data)

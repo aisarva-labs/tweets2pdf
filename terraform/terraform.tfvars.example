@@ -1,0 +1,16 @@
+# Copy this file to terraform.tfvars and customize
+
+# AWS Configuration
+aws_region  = "us-east-2"
+aws_profile = "twitterconvert"
+
+# Instance Configuration
+instance_type = "t3.small"  # 2GB RAM - upgrade to t3.medium for more traffic
+
+# Naming
+app_name    = "threadsnap"
+environment = "prod"
+
+# Security - IMPORTANT: Restrict SSH access to your IP in production
+# Find your IP: curl ifconfig.me
+ssh_allowed_cidr = "0.0.0.0/0"  # Change to "YOUR_IP/32" for production

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ThreadSnap - Twitter/X Thread Converter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0c1821;
+            --bg-secondary: #1b2838;
+            --bg-card: #162029;
+            --accent: #00a8e8;
+            --accent-hover: #0090c7;
+            --text-primary: #ffffff;
+            --text-secondary: #8899a6;
+            --border: #2d4052;
+            --success: #00c853;
+            --error: #ff5252;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+        }
+        header {
+            background: rgba(12, 24, 33, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 100;
+        }
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
+            font-size: 1.25rem;
+        }
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent) 0%, #00d4ff 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+        main {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 120px 1.5rem 3rem;
+            min-height: 100vh;
+        }
+        .hero { text-align: center; margin-bottom: 3rem; }
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, #ffffff 0%, #a8d8ea 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .subtitle {
+            font-size: 1.125rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        .converter-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+        }
+        .input-group { margin-bottom: 1.5rem; }
+        .url-input-wrapper {
+            display: flex;
+            align-items: center;
+            background: var(--bg-primary);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 0.25rem;
+            transition: border-color 0.2s;
+        }
+        .url-input-wrapper:focus-within { border-color: var(--accent); }
+        .input-icon {
+            margin-left: 1rem;
+            color: var(--text-secondary);
+        }
+        .url-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 1rem;
+            font-size: 1rem;
+            color: var(--text-primary);
+            outline: none;
+        }
+        .url-input::placeholder { color: var(--text-secondary); }
+        .paste-btn {
+            background: transparent;
+            border: none;
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: color 0.2s;
+        }
+        .paste-btn:hover { color: var(--accent); }
+        .options-row {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .option-group { flex: 1; min-width: 200px; }
+        .option-label {
+            display: block;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+        .select-wrapper { position: relative; }
+        .select-wrapper select {
+            width: 100%;
+            appearance: none;
+            background: var(--bg-primary);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            padding: 0.875rem 2.5rem 0.875rem 1rem;
+            font-size: 1rem;
+            color: var(--text-primary);
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .select-wrapper select:focus { border-color: var(--accent); }
+        .select-wrapper::after {
+            content: '';
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 6px solid var(--text-secondary);
+            pointer-events: none;
+        }
+        .checkbox-row {
+            display: flex;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+        .checkbox-label input {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .convert-btn {
+            width: 100%;
+            background: linear-gradient(135deg, var(--accent) 0%, #0090c7 100%);
+            border: none;
+            border-radius: 12px;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .convert-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 168, 232, 0.3);
+        }
+        .convert-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-icon { font-size: 1.25rem; }
+        .spinner {
+            display: none;
+            width: 22px;
+            height: 22px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        .loading .convert-btn-text { display: none; }
+        .loading .spinner { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .status {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 10px;
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .status.show { display: flex; }
+        .status.success {
+            background: rgba(0, 200, 83, 0.1);
+            border: 1px solid rgba(0, 200, 83, 0.3);
+            color: var(--success);
+        }
+        .status.error {
+            background: rgba(255, 82, 82, 0.1);
+            border: 1px solid rgba(255, 82, 82, 0.3);
+            color: var(--error);
+        }
+        .status-icon { font-size: 1.25rem; }
+        .features {
+            margin-top: 3rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+        }
+        .feature { text-align: center; padding: 1.5rem; }
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            background: rgba(0, 168, 232, 0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            font-size: 1.5rem;
+        }
+        .feature h3 { font-size: 1rem; margin-bottom: 0.5rem; }
+        .feature p { font-size: 0.875rem; color: var(--text-secondary); }
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+        @media (max-width: 600px) {
+            h1 { font-size: 1.75rem; }
+            .subtitle { font-size: 1rem; }
+            .converter-card { padding: 1.5rem; }
+            .options-row, .checkbox-row { flex-direction: column; }
+            .checkbox-row { gap: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">T</div>
+                <span>ThreadSnap</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h1>Convert Twitter/X Threads to Any Format</h1>
+            <p class="subtitle">
+                Transform tweets and threads into clean, readable PDFs, EPUBs, or Markdown files.
+                No sign-up required. No data stored. Just paste and convert.
+            </p>
+        </section>
+
+        <div class="converter-card">
+            <form id="converter-form">
+                <div class="input-group">
+                    <div class="url-input-wrapper">
+                        <span class="input-icon">🔗</span>
+                        <input type="url" id="tweet-url" class="url-input"
+                               placeholder="Paste tweet URL here, e.g. https://x.com/user/status/123456789" required>
+                        <button type="button" class="paste-btn" id="paste-btn" title="Paste from clipboard">📋</button>
+                    </div>
+                </div>
+
+                <div class="options-row">
+                    <div class="option-group">
+                        <label class="option-label">Output Format</label>
+                        <div class="select-wrapper">
+                            <select id="format">
+                                <option value="pdf">PDF Document</option>
+                                <option value="epub">EPUB (E-Reader)</option>
+                                <option value="md">Markdown</option>
+                                <option value="html">HTML Page</option>
+                                <option value="json">JSON Data</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="checkbox-row">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="include-thread">
+                        <span>Include full thread</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="include-images" checked>
+                        <span>Embed images</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="include-stats" checked>
+                        <span>Show engagement stats</span>
+                    </label>
+                </div>
+
+                <button type="submit" class="convert-btn" id="convert-btn">
+                    <span class="btn-icon">⬇️</span>
+                    <span class="convert-btn-text">Convert & Download</span>
+                    <div class="spinner"></div>
+                </button>
+            </form>
+
+            <div class="status" id="status">
+                <span class="status-icon" id="status-icon"></span>
+                <span id="status-text"></span>
+            </div>
+        </div>
+
+        <div class="features">
+            <div class="feature">
+                <div class="feature-icon">📄</div>
+                <h3>Multiple Formats</h3>
+                <p>PDF, EPUB, Markdown, HTML, or JSON</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">🔒</div>
+                <h3>No Data Stored</h3>
+                <p>Files generated on-demand, then deleted</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">✓</div>
+                <h3>No Sign-up</h3>
+                <p>Just paste a link and convert instantly</p>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>Public tweets only. Built with Python & Flask.</p>
+    </footer>
+
+    <script>
+        const form = document.getElementById('converter-form');
+        const urlInput = document.getElementById('tweet-url');
+        const formatSelect = document.getElementById('format');
+        const includeThread = document.getElementById('include-thread');
+        const includeImages = document.getElementById('include-images');
+        const includeStats = document.getElementById('include-stats');
+        const convertBtn = document.getElementById('convert-btn');
+        const status = document.getElementById('status');
+        const statusIcon = document.getElementById('status-icon');
+        const statusText = document.getElementById('status-text');
+        const pasteBtn = document.getElementById('paste-btn');
+
+        pasteBtn.addEventListener('click', async () => {
+            try {
+                const text = await navigator.clipboard.readText();
+                urlInput.value = text;
+                urlInput.focus();
+            } catch (err) {
+                console.log('Clipboard access denied');
+            }
+        });
+
+        function showStatus(message, isError) {
+            status.className = 'status show ' + (isError ? 'error' : 'success');
+            statusIcon.textContent = isError ? '⚠️' : '✅';
+            statusText.textContent = message;
+        }
+
+        function hideStatus() {
+            status.className = 'status';
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideStatus();
+
+            const url = urlInput.value.trim();
+            if (!url) {
+                showStatus('Please enter a tweet URL', true);
+                return;
+            }
+
+            convertBtn.parentElement.classList.add('loading');
+            convertBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/convert', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url: url,
+                        format: formatSelect.value,
+                        include_thread: includeThread.checked,
+                        include_images: includeImages.checked,
+                        include_stats: includeStats.checked,
+                    }),
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Conversion failed');
+                }
+
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = 'tweet.' + formatSelect.value;
+                if (contentDisposition) {
+                    const match = contentDisposition.match(/filename="?([^";\n]+)"?/);
+                    if (match) filename = match[1];
+                }
+
+                const blob = await response.blob();
+                const downloadUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(downloadUrl);
+
+                showStatus('Download started!', false);
+
+            } catch (error) {
+                showStatus(error.message, true);
+            } finally {
+                convertBtn.parentElement.classList.remove('loading');
+                convertBtn.disabled = false;
+            }
+        });
+
+        urlInput.focus();
+    </script>
+</body>
+</html>

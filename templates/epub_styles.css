@@ -1,0 +1,55 @@
+/* EPUB-specific styles for Twitter Converter */
+
+body {
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.6;
+    color: #1a1a1a;
+    margin: 1em;
+}
+
+.tweet {
+    margin-bottom: 2em;
+    padding-bottom: 1em;
+    border-bottom: 1px solid #ddd;
+}
+
+.tweet-header {
+    margin-bottom: 0.75em;
+}
+
+.author-name {
+    font-weight: bold;
+    font-size: 1.1em;
+}
+
+.author-handle {
+    color: #666;
+    font-size: 0.9em;
+}
+
+.tweet-text {
+    font-size: 1.1em;
+    line-height: 1.6;
+    margin-bottom: 0.75em;
+}
+
+.tweet-image {
+    max-width: 100%;
+    margin: 0.5em 0;
+}
+
+.tweet-footer {
+    color: #666;
+    font-size: 0.85em;
+    margin-top: 0.75em;
+}
+
+.tweet-stats {
+    margin-top: 0.5em;
+}
+
+.thread-separator {
+    text-align: center;
+    margin: 1em 0;
+    color: #999;
+}
