@@ -158,6 +158,7 @@ def extract_from_vxtwitter(username: str, tweet_id: str) -> Optional[Tweet]:
     """
     Extract tweet using vxtwitter/fxtwitter API.
     These are public services that provide tweet data.
+    Also handles Twitter Articles (long-form content).
     """
     apis = [
         f"https://api.vxtwitter.com/{username}/status/{tweet_id}",
@@ -178,7 +179,30 @@ def extract_from_vxtwitter(username: str, tweet_id: str) -> Optional[Tweet]:
                 # Handle vxtwitter/fxtwitter response format
                 tweet_data = data.get("tweet", data)
 
-                text = tweet_data.get("text", "")
+                # Check if this is a Twitter Article
+                article = tweet_data.get("article")
+                if article:
+                    # This is a Twitter Article - extract article content
+                    title = article.get("title", "")
+                    preview_text = article.get("preview_text", "")
+                    article_image = article.get("image", "")
+
+                    # Combine title and preview for the text
+                    if title and preview_text:
+                        text = f"**{title}**\n\n{preview_text}"
+                    elif title:
+                        text = f"**{title}**"
+                    else:
+                        text = preview_text or tweet_data.get("text", "")
+
+                    # Get images - article image + any other media
+                    images = []
+                    if article_image:
+                        images.append(article_image)
+                else:
+                    text = tweet_data.get("text", "")
+                    images = None  # Will be populated below
+
                 if not text:
                     continue
 
@@ -201,42 +225,56 @@ def extract_from_vxtwitter(username: str, tweet_id: str) -> Optional[Tweet]:
                     except Exception:
                         pass
 
-                # Get author info
+                # Get author info (vxtwitter uses user_name, user_screen_name format)
                 author = tweet_data.get("author", {}) or tweet_data.get("user", {})
-                author_name = author.get("name", "") or tweet_data.get("author_name", username)
-                author_handle = author.get("screen_name", "") or author.get("handle", "")
+                author_name = (
+                    author.get("name", "")
+                    or tweet_data.get("user_name", "")
+                    or tweet_data.get("author_name", "")
+                    or username
+                )
+                author_handle = (
+                    author.get("screen_name", "")
+                    or author.get("handle", "")
+                    or tweet_data.get("user_screen_name", "")
+                )
                 if author_handle and not author_handle.startswith("@"):
                     author_handle = f"@{author_handle}"
                 if not author_handle:
                     author_handle = f"@{username}"
 
-                author_avatar = author.get("avatar_url", "") or author.get("profile_image_url", "")
+                author_avatar = (
+                    author.get("avatar_url", "")
+                    or author.get("profile_image_url", "")
+                    or tweet_data.get("user_profile_image_url", "")
+                )
 
-                # Get media
-                images = []
-                media = tweet_data.get("media", {})
-                if isinstance(media, dict):
-                    photos = media.get("photos", []) or media.get("images", [])
-                    for photo in photos:
-                        if isinstance(photo, dict):
-                            img_url = photo.get("url", "") or photo.get("media_url_https", "")
-                            if img_url:
-                                images.append(img_url)
-                        elif isinstance(photo, str):
-                            images.append(photo)
-                elif isinstance(media, list):
-                    for item in media:
-                        if isinstance(item, dict) and item.get("type") == "photo":
-                            img_url = item.get("url", "") or item.get("media_url_https", "")
-                            if img_url:
-                                images.append(img_url)
+                # Get media (if not already populated from article)
+                if images is None:
+                    images = []
+                    media = tweet_data.get("media", {})
+                    if isinstance(media, dict):
+                        photos = media.get("photos", []) or media.get("images", [])
+                        for photo in photos:
+                            if isinstance(photo, dict):
+                                img_url = photo.get("url", "") or photo.get("media_url_https", "")
+                                if img_url:
+                                    images.append(img_url)
+                            elif isinstance(photo, str):
+                                images.append(photo)
+                    elif isinstance(media, list):
+                        for item in media:
+                            if isinstance(item, dict) and item.get("type") == "photo":
+                                img_url = item.get("url", "") or item.get("media_url_https", "")
+                                if img_url:
+                                    images.append(img_url)
 
-                # Also check mediaURLs for older API format
-                media_urls = tweet_data.get("mediaURLs", [])
-                if media_urls:
-                    for url in media_urls:
-                        if url and url not in images:
-                            images.append(url)
+                    # Also check mediaURLs for older API format
+                    media_urls = tweet_data.get("mediaURLs", [])
+                    if media_urls:
+                        for url in media_urls:
+                            if url and url not in images:
+                                images.append(url)
 
                 return Tweet(
                     id=tweet_id,
@@ -258,6 +296,69 @@ def extract_from_vxtwitter(username: str, tweet_id: str) -> Optional[Tweet]:
             continue
 
     return None
+
+
+def _extract_tweet_from_article(page, article_selector: str = 'article[data-testid="tweet"]') -> Optional[dict]:
+    """Extract tweet data from a single article element using JavaScript."""
+    return page.evaluate(f"""
+    (selector) => {{
+        const article = document.querySelector(selector);
+        if (!article) return null;
+
+        const result = {{
+            author_name: '',
+            author_handle: '',
+            author_avatar_url: '',
+            text: '',
+            timestamp: '',
+            images: [],
+            tweet_id: ''
+        }};
+
+        // Author name and handle
+        const userCell = article.querySelector('[data-testid="User-Name"]');
+        if (userCell) {{
+            const spans = userCell.querySelectorAll('span');
+            for (const span of spans) {{
+                const text = span.textContent || '';
+                if (text.startsWith('@')) {{
+                    result.author_handle = text;
+                }} else if (text && !text.includes('·') && !text.includes('Verified')) {{
+                    result.author_name = text;
+                }}
+            }}
+        }}
+
+        // Avatar
+        const avatar = article.querySelector('img[src*="profile_images"]');
+        if (avatar) result.author_avatar_url = avatar.src;
+
+        // Tweet text
+        const tweetText = article.querySelector('[data-testid="tweetText"]');
+        if (tweetText) result.text = tweetText.innerText;
+
+        // Timestamp and tweet ID from link
+        const timeEl = article.querySelector('time');
+        if (timeEl) {{
+            result.timestamp = timeEl.getAttribute('datetime');
+            const link = timeEl.closest('a');
+            if (link && link.href) {{
+                const match = link.href.match(/status\\/(\\d+)/);
+                if (match) result.tweet_id = match[1];
+            }}
+        }}
+
+        // Images
+        const photos = article.querySelectorAll('[data-testid="tweetPhoto"] img');
+        photos.forEach(img => {{
+            if (img.src && !img.src.includes('profile_images')) {{
+                result.images.push(img.src);
+            }}
+        }});
+
+        return result;
+    }}
+    """, article_selector)
 
 
 def extract_from_twitter_direct(
@@ -302,7 +403,7 @@ def extract_from_twitter_direct(
 
                 time.sleep(1)
 
-                # Extract tweet data
+                # Extract main tweet data
                 tweet_data = page.evaluate("""
                 () => {
                     const article = document.querySelector('article[data-testid="tweet"]');
@@ -367,6 +468,114 @@ def extract_from_twitter_direct(
                     except ValueError:
                         pass
 
+                # Extract thread tweets if requested
+                # NOTE: Twitter requires login to view thread replies, so thread extraction
+                # may be limited or fail entirely for most tweets.
+                thread_tweets = []
+                if include_thread:
+                    main_author_handle = tweet_data.get("author_handle", f"@{username}")
+
+                    # Scroll to load more tweets and collect thread
+                    for scroll_attempt in range(5):  # Limit scrolls
+                        page.evaluate("window.scrollBy(0, 800)")
+                        time.sleep(1.5)
+
+                        # Get all tweet articles after the main one
+                        thread_data = page.evaluate("""
+                        (mainAuthorHandle) => {
+                            const articles = document.querySelectorAll('article[data-testid="tweet"]');
+                            const threads = [];
+                            let foundMain = false;
+
+                            for (const article of articles) {
+                                // Skip until we find the main tweet
+                                const timeEl = article.querySelector('time');
+                                const link = timeEl ? timeEl.closest('a') : null;
+
+                                if (!foundMain) {
+                                    foundMain = true;
+                                    continue;  // Skip the main tweet
+                                }
+
+                                // Check if this tweet is from the same author
+                                const userCell = article.querySelector('[data-testid="User-Name"]');
+                                if (!userCell) continue;
+
+                                let authorHandle = '';
+                                const spans = userCell.querySelectorAll('span');
+                                for (const span of spans) {
+                                    const text = span.textContent || '';
+                                    if (text.startsWith('@')) {
+                                        authorHandle = text;
+                                        break;
+                                    }
+                                }
+
+                                // Only include tweets from the same author (thread continuation)
+                                if (authorHandle.toLowerCase() !== mainAuthorHandle.toLowerCase()) {
+                                    continue;
+                                }
+
+                                const tweetText = article.querySelector('[data-testid="tweetText"]');
+                                if (!tweetText) continue;
+
+                                const avatar = article.querySelector('img[src*="profile_images"]');
+                                const photos = article.querySelectorAll('[data-testid="tweetPhoto"] img');
+                                const images = [];
+                                photos.forEach(img => {
+                                    if (img.src && !img.src.includes('profile_images')) {
+                                        images.push(img.src);
+                                    }
+                                });
+
+                                // Get tweet ID
+                                let tweetId = '';
+                                if (link && link.href) {
+                                    const match = link.href.match(/status\\/(\\d+)/);
+                                    if (match) tweetId = match[1];
+                                }
+
+                                threads.push({
+                                    tweet_id: tweetId,
+                                    text: tweetText.innerText,
+                                    timestamp: timeEl ? timeEl.getAttribute('datetime') : '',
+                                    author_avatar_url: avatar ? avatar.src : '',
+                                    images: images
+                                });
+                            }
+
+                            return threads;
+                        }
+                        """, main_author_handle)
+
+                        if thread_data:
+                            for td in thread_data:
+                                # Check if we already have this tweet
+                                existing_ids = [t.id for t in thread_tweets]
+                                if td.get("tweet_id") and td["tweet_id"] not in existing_ids:
+                                    ts = datetime.now()
+                                    if td.get("timestamp"):
+                                        try:
+                                            ts = datetime.fromisoformat(td["timestamp"].replace("Z", "+00:00"))
+                                        except ValueError:
+                                            pass
+
+                                    thread_tweets.append(Tweet(
+                                        id=td.get("tweet_id", ""),
+                                        author_name=tweet_data.get("author_name", ""),
+                                        author_handle=main_author_handle,
+                                        author_avatar_url=td.get("author_avatar_url", ""),
+                                        text=td.get("text", ""),
+                                        timestamp=ts,
+                                        likes=0,
+                                        retweets=0,
+                                        replies=0,
+                                        views=0,
+                                        images=td.get("images", []),
+                                        videos=[],
+                                        url=f"https://x.com/{username}/status/{td.get('tweet_id', '')}",
+                                    ))
+
                 return Tweet(
                     id=tweet_id,
                     author_name=tweet_data.get("author_name", ""),
@@ -381,6 +590,8 @@ def extract_from_twitter_direct(
                     images=tweet_data.get("images", []),
                     videos=[],
                     url=normalized_url,
+                    is_thread=len(thread_tweets) > 0,
+                    thread_tweets=thread_tweets,
                 )
 
             finally:
@@ -407,20 +618,28 @@ def extract_tweet(url: str, include_thread: bool = False, headless: bool = True)
     """
     username, tweet_id = parse_tweet_url(url)
 
-    # Try Twitter's syndication API first (most reliable, official API)
-    tweet = extract_from_syndication(username, tweet_id)
-    if tweet:
-        return tweet
+    # If thread is requested, we must use Playwright (APIs don't support threads)
+    if include_thread:
+        tweet = extract_from_twitter_direct(username, tweet_id, include_thread, headless)
+        if tweet:
+            return tweet
+        # If Playwright fails, fall through to try APIs for at least the main tweet
 
-    # Try vxtwitter/fxtwitter API (third-party but often has more data)
+    # Try vxtwitter/fxtwitter API first - better for articles and has more metadata
     tweet = extract_from_vxtwitter(username, tweet_id)
     if tweet:
         return tweet
 
-    # Last resort: direct browser scraping
-    tweet = extract_from_twitter_direct(username, tweet_id, include_thread, headless)
+    # Try Twitter's syndication API (official embed API)
+    tweet = extract_from_syndication(username, tweet_id)
     if tweet:
         return tweet
+
+    # Last resort: direct browser scraping (if not already tried)
+    if not include_thread:
+        tweet = extract_from_twitter_direct(username, tweet_id, include_thread, headless)
+        if tweet:
+            return tweet
 
     raise ValueError(
         "Could not extract tweet. This may be because:\n"

@@ -2,13 +2,26 @@
 
 import base64
 import os
+import re
 from pathlib import Path
 from typing import Optional
 
 import requests
 from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup
 
 from .models import Tweet, format_number
+
+
+def convert_markdown_to_html(text: str) -> str:
+    """Convert basic markdown to HTML (bold, italic, links)."""
+    # Convert **bold** to <strong>
+    text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
+    # Convert *italic* to <em>
+    text = re.sub(r'\*(.+?)\*', r'<em>\1</em>', text)
+    # Convert newlines to <br>
+    text = text.replace('\n', '<br>')
+    return text
 
 
 TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
@@ -49,7 +62,7 @@ def prepare_tweet_for_template(tweet: Tweet, embed_images: bool = True) -> dict:
         "author_avatar_url": tweet.author_avatar_url,
         "author_avatar_data": None,
         "text": tweet.text,
-        "text_html": tweet.text.replace("\n", "<br>"),
+        "text_html": Markup(convert_markdown_to_html(tweet.text)),
         "timestamp": tweet.timestamp,
         "timestamp_formatted": tweet.timestamp.strftime("%b %d, %Y · %I:%M %p"),
         "likes": tweet.likes,
