@@ -43,6 +43,65 @@ jobs:
 
           # Deploy on server
           ssh -i ~/.ssh/deploy_key ${EC2_USER}@${EC2_HOST} << 'ENDSSH'
+            # Migrate from threadsnap to tweets2pdf if needed
+            if [ -d /opt/threadsnap ] && [ ! -d /opt/tweets2pdf ]; then
+              echo "Migrating from threadsnap to tweets2pdf..."
+              sudo systemctl stop threadsnap 2>/dev/null || true
+              sudo usermod -l tweets2pdf threadsnap 2>/dev/null || true
+              sudo groupmod -n tweets2pdf threadsnap 2>/dev/null || true
+              sudo mv /opt/threadsnap /opt/tweets2pdf
+              sudo chown -R tweets2pdf:tweets2pdf /opt/tweets2pdf
+
+              # Create new systemd service
+              sudo tee /etc/systemd/system/tweets2pdf.service > /dev/null << 'SERVICE'
+            [Unit]
+            Description=tweets2pdf - Twitter/X Converter
+            After=network.target
+
+            [Service]
+            User=tweets2pdf
+            Group=tweets2pdf
+            WorkingDirectory=/opt/tweets2pdf/app
+            Environment="PATH=/opt/tweets2pdf/app/venv/bin"
+            ExecStart=/opt/tweets2pdf/app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:5000 --timeout 120 web.app:app
+            Restart=always
+            RestartSec=5
+
+            [Install]
+            WantedBy=multi-user.target
+            SERVICE
+
+              sudo systemctl disable threadsnap 2>/dev/null || true
+              sudo rm -f /etc/systemd/system/threadsnap.service
+              sudo rm -f /etc/nginx/sites-enabled/threadsnap
+
+              # Create nginx config for tweets2pdf
+              sudo tee /etc/nginx/sites-available/tweets2pdf > /dev/null << 'NGINX'
+            server {
+                listen 80;
+                server_name tweets2pdf.com www.tweets2pdf.com _;
+
+                client_max_body_size 10M;
+
+                location / {
+                    proxy_pass http://127.0.0.1:5000;
+                    proxy_set_header Host $host;
+                    proxy_set_header X-Real-IP $remote_addr;
+                    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $scheme;
+                    proxy_read_timeout 120s;
+                    proxy_connect_timeout 120s;
+                }
+            }
+            NGINX
+
+              sudo ln -sf /etc/nginx/sites-available/tweets2pdf /etc/nginx/sites-enabled/
+              sudo systemctl reload nginx
+              sudo systemctl daemon-reload
+              sudo systemctl enable tweets2pdf
+              echo "Migration complete!"
+            fi
+
             cd /opt/tweets2pdf
 
             # Backup current version
