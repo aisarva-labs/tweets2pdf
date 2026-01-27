@@ -1,0 +1,13 @@
+# robots.txt for tweets2pdf.com
+
+User-agent: *
+Allow: /
+
+# Sitemap (add when available)
+# Sitemap: https://tweets2pdf.com/sitemap.xml
+
+# Disallow API endpoints from indexing
+Disallow: /api/
+
+# Host
+Host: https://tweets2pdf.com

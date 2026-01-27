@@ -115,6 +115,9 @@ jobs:
             # Install any new dependencies
             sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && pip install -r requirements.txt --quiet'
 
+            # Generate favicon assets
+            sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && python scripts/generate_favicons.py'
+
             # Restart the service
             sudo systemctl restart tweets2pdf
 

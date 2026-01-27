@@ -36,6 +36,24 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/favicon.ico')
+def favicon():
+    """Serve favicon at root level."""
+    return send_file(
+        Path(app.static_folder) / 'favicon.ico',
+        mimetype='image/vnd.microsoft.icon'
+    )
+
+
+@app.route('/robots.txt')
+def robots():
+    """Serve robots.txt at root level."""
+    return send_file(
+        Path(app.static_folder) / 'robots.txt',
+        mimetype='text/plain'
+    )
+
+
 @app.route('/api/convert', methods=['POST'])
 def convert_tweet():
     """
