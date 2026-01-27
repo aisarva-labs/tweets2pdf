@@ -43,7 +43,7 @@ jobs:
 
           # Deploy on server
           ssh -i ~/.ssh/deploy_key ${EC2_USER}@${EC2_HOST} << 'ENDSSH'
-            cd /opt/threadsnap
+            cd /opt/tweets2pdf
 
             # Backup current version
             sudo cp -r app app.backup.$(date +%Y%m%d_%H%M%S) 2>/dev/null || true
@@ -51,13 +51,13 @@ jobs:
             # Extract new version
             cd app
             sudo tar -xzf /tmp/deploy.tar.gz
-            sudo chown -R threadsnap:threadsnap .
+            sudo chown -R tweets2pdf:tweets2pdf .
 
             # Install any new dependencies
-            sudo -u threadsnap bash -c 'cd /opt/threadsnap/app && source venv/bin/activate && pip install -r requirements.txt --quiet'
+            sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && pip install -r requirements.txt --quiet'
 
             # Restart the service
-            sudo systemctl restart threadsnap
+            sudo systemctl restart tweets2pdf
 
             # Wait and check health
             sleep 5

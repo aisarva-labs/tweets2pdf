@@ -1,4 +1,4 @@
-# Variables for ThreadSnap deployment
+# Variables for tweets2pdf deployment
 # Change these values or override via terraform.tfvars
 
 variable "aws_region" {
@@ -22,7 +22,7 @@ variable "instance_type" {
 variable "app_name" {
   description = "Application name for resource naming"
   type        = string
-  default     = "threadsnap"
+  default     = "tweets2pdf"
 }
 
 variable "environment" {

@@ -18,13 +18,13 @@ if [ -z "$PUBLIC_IP" ] || [ -z "$SSH_KEY" ]; then
 fi
 
 echo "=========================================="
-echo "Deploying ThreadSnap to $PUBLIC_IP"
+echo "Deploying tweets2pdf to $PUBLIC_IP"
 echo "=========================================="
 
 # Wait for instance to be ready
 echo "Waiting for instance to be ready..."
 for i in {1..30}; do
-    if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i "$SSH_KEY" ubuntu@"$PUBLIC_IP" "test -f /opt/threadsnap/.ready" 2>/dev/null; then
+    if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i "$SSH_KEY" ubuntu@"$PUBLIC_IP" "test -f /opt/tweets2pdf/.ready" 2>/dev/null; then
         echo "Instance is ready!"
         break
     fi
@@ -39,7 +39,7 @@ rsync -avz --exclude 'venv' --exclude '__pycache__' --exclude '.git' \
     --exclude 'terraform/terraform.tfstate*' --exclude '.env' \
     --exclude '*.pyc' --exclude '*.pdf' --exclude '*.epub' \
     -e "ssh -i $SSH_KEY -o StrictHostKeyChecking=no" \
-    "$PROJECT_DIR/" ubuntu@"$PUBLIC_IP":/tmp/threadsnap/
+    "$PROJECT_DIR/" ubuntu@"$PUBLIC_IP":/tmp/tweets2pdf/
 
 # Setup application on server
 echo "Setting up application on server..."
@@ -47,13 +47,13 @@ ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no ubuntu@"$PUBLIC_IP" << 'REMOTE_SCR
 set -e
 
 # Move files to app directory
-sudo rm -rf /opt/threadsnap/app
-sudo mv /tmp/threadsnap /opt/threadsnap/app
-sudo chown -R threadsnap:threadsnap /opt/threadsnap
+sudo rm -rf /opt/tweets2pdf/app
+sudo mv /tmp/tweets2pdf /opt/tweets2pdf/app
+sudo chown -R tweets2pdf:tweets2pdf /opt/tweets2pdf
 
 # Switch to app user and setup
-sudo -u threadsnap bash << 'APP_SETUP'
-cd /opt/threadsnap/app
+sudo -u tweets2pdf bash << 'APP_SETUP'
+cd /opt/tweets2pdf/app
 
 # Create virtual environment
 python3 -m venv venv
@@ -70,17 +70,17 @@ playwright install chromium --with-deps || true
 APP_SETUP
 
 # Create systemd service
-sudo tee /etc/systemd/system/threadsnap.service > /dev/null << 'SERVICE'
+sudo tee /etc/systemd/system/tweets2pdf.service > /dev/null << 'SERVICE'
 [Unit]
-Description=ThreadSnap - Twitter/X Converter
+Description=tweets2pdf - Twitter/X Converter
 After=network.target
 
 [Service]
-User=threadsnap
-Group=threadsnap
-WorkingDirectory=/opt/threadsnap/app
-Environment="PATH=/opt/threadsnap/app/venv/bin"
-ExecStart=/opt/threadsnap/app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:5000 --timeout 120 web.app:app
+User=tweets2pdf
+Group=tweets2pdf
+WorkingDirectory=/opt/tweets2pdf/app
+Environment="PATH=/opt/tweets2pdf/app/venv/bin"
+ExecStart=/opt/tweets2pdf/app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:5000 --timeout 120 web.app:app
 Restart=always
 RestartSec=5
 
@@ -89,7 +89,7 @@ WantedBy=multi-user.target
 SERVICE
 
 # Configure Nginx
-sudo tee /etc/nginx/sites-available/threadsnap > /dev/null << 'NGINX'
+sudo tee /etc/nginx/sites-available/tweets2pdf > /dev/null << 'NGINX'
 server {
     listen 80;
     server_name _;
@@ -110,12 +110,12 @@ NGINX
 
 # Enable site
 sudo rm -f /etc/nginx/sites-enabled/default
-sudo ln -sf /etc/nginx/sites-available/threadsnap /etc/nginx/sites-enabled/
+sudo ln -sf /etc/nginx/sites-available/tweets2pdf /etc/nginx/sites-enabled/
 
 # Start services
 sudo systemctl daemon-reload
-sudo systemctl enable threadsnap
-sudo systemctl restart threadsnap
+sudo systemctl enable tweets2pdf
+sudo systemctl restart tweets2pdf
 sudo systemctl restart nginx
 
 echo "Deployment complete!"
@@ -130,5 +130,5 @@ echo "Application URL: http://$PUBLIC_IP"
 echo ""
 echo "SSH access: ssh -i $SSH_KEY ubuntu@$PUBLIC_IP"
 echo ""
-echo "View logs: ssh -i $SSH_KEY ubuntu@$PUBLIC_IP 'sudo journalctl -u threadsnap -f'"
+echo "View logs: ssh -i $SSH_KEY ubuntu@$PUBLIC_IP 'sudo journalctl -u tweets2pdf -f'"
 echo ""

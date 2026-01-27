@@ -1,4 +1,4 @@
-# Outputs for ThreadSnap deployment
+# Outputs for tweets2pdf deployment
 
 output "instance_id" {
   description = "EC2 instance ID"

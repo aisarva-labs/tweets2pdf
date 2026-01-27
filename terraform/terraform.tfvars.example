@@ -8,7 +8,7 @@ aws_profile = "twitterconvert"
 instance_type = "t3.small"  # 2GB RAM - upgrade to t3.medium for more traffic
 
 # Naming
-app_name    = "threadsnap"
+app_name    = "tweets2pdf"
 environment = "prod"
 
 # Security - IMPORTANT: Restrict SSH access to your IP in production

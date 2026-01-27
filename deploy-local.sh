@@ -1,5 +1,5 @@
 #!/bin/bash
-# One-command deployment script for ThreadSnap
+# One-command deployment script for tweets2pdf
 # Usage: ./deploy-local.sh [init|plan|apply|deploy|destroy]
 
 set -e
@@ -116,7 +116,7 @@ status() {
     if terraform output &> /dev/null; then
         echo ""
         echo "=========================================="
-        echo "ThreadSnap Deployment Status"
+        echo "tweets2pdf Deployment Status"
         echo "=========================================="
         terraform output
     else
@@ -137,7 +137,7 @@ ssh_connect() {
 
 # Show help
 show_help() {
-    echo "ThreadSnap Deployment Script"
+    echo "tweets2pdf Deployment Script"
     echo ""
     echo "Usage: ./deploy-local.sh [command]"
     echo ""

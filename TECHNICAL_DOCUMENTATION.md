@@ -1,4 +1,4 @@
-# ThreadSnap (tweets2pdf.com) - Technical Documentation
+# tweets2pdf (tweets2pdf.com) - Technical Documentation
 
 ## Table of Contents
 1. [Overview](#overview)
@@ -16,7 +16,7 @@
 
 ## Overview
 
-**ThreadSnap** is an open-source tool that converts Twitter/X posts into clean, readable documents. It extracts tweet content (including Twitter Articles) and generates output in multiple formats: PDF, HTML, Markdown, EPUB, and JSON.
+**tweets2pdf** is an open-source tool that converts Twitter/X posts into clean, readable documents. It extracts tweet content (including Twitter Articles) and generates output in multiple formats: PDF, HTML, Markdown, EPUB, and JSON.
 
 ### Key Features
 - **No Twitter API required** - Uses public syndication APIs and browser automation
@@ -28,7 +28,7 @@
 
 ### URLs
 - **Production**: https://tweets2pdf.com
-- **Repository**: https://github.com/AkhilGurrapu/threadsnap
+- **Repository**: https://github.com/AkhilGurrapu/tweets2pdf
 
 ---
 
@@ -36,7 +36,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                              ThreadSnap Architecture                         │
+│                              tweets2pdf Architecture                         │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                             │
 │    ┌──────────────┐         ┌──────────────┐         ┌──────────────┐      │
@@ -460,8 +460,8 @@ sudo apt-get install -y python3-pip python3-venv nginx \
     libffi-dev libcairo2 fonts-noto-color-emoji
 
 # 2. Create application directory
-sudo mkdir -p /opt/threadsnap/app
-cd /opt/threadsnap/app
+sudo mkdir -p /opt/tweets2pdf/app
+cd /opt/tweets2pdf/app
 
 # 3. Create virtual environment
 python3 -m venv venv
@@ -474,31 +474,31 @@ pip install -r requirements.txt
 playwright install chromium --with-deps
 
 # 6. Configure systemd service
-sudo systemctl enable threadsnap
-sudo systemctl start threadsnap
+sudo systemctl enable tweets2pdf
+sudo systemctl start tweets2pdf
 
 # 7. Configure nginx
-sudo ln -s /etc/nginx/sites-available/threadsnap /etc/nginx/sites-enabled/
+sudo ln -s /etc/nginx/sites-available/tweets2pdf /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 
 # 8. Setup SSL
 sudo certbot --nginx -d tweets2pdf.com -d www.tweets2pdf.com
 ```
 
-### Systemd Service (`/etc/systemd/system/threadsnap.service`)
+### Systemd Service (`/etc/systemd/system/tweets2pdf.service`)
 
 ```ini
 [Unit]
-Description=ThreadSnap Tweet Converter
+Description=tweets2pdf Tweet Converter
 After=network.target
 
 [Service]
 Type=simple
-User=threadsnap
-Group=threadsnap
-WorkingDirectory=/opt/threadsnap/app
-Environment="PATH=/opt/threadsnap/app/venv/bin"
-ExecStart=/opt/threadsnap/app/venv/bin/gunicorn \
+User=tweets2pdf
+Group=tweets2pdf
+WorkingDirectory=/opt/tweets2pdf/app
+Environment="PATH=/opt/tweets2pdf/app/venv/bin"
+ExecStart=/opt/tweets2pdf/app/venv/bin/gunicorn \
     --workers 2 \
     --bind 127.0.0.1:5000 \
     --timeout 120 \
@@ -510,7 +510,7 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-### Nginx Configuration (`/etc/nginx/sites-available/threadsnap`)
+### Nginx Configuration (`/etc/nginx/sites-available/tweets2pdf`)
 
 ```nginx
 server {
@@ -546,7 +546,7 @@ The `.github/workflows/deploy.yml` workflow:
    - Create deployment tarball
    - Upload to EC2 via SCP
    - Extract and install on server
-   - Restart threadsnap service
+   - Restart tweets2pdf service
    - Verify health endpoint
 
 **Required Secrets:**
@@ -634,7 +634,7 @@ Options:
 **Fix**: Install `fonts-noto-color-emoji` on server:
 ```bash
 sudo apt install fonts-noto-color-emoji
-sudo systemctl restart threadsnap
+sudo systemctl restart tweets2pdf
 ```
 
 ### 6. Memory Usage
@@ -656,8 +656,8 @@ sudo systemctl restart threadsnap
 
 ```bash
 # Clone repository
-git clone https://github.com/AkhilGurrapu/threadsnap.git
-cd threadsnap
+git clone https://github.com/AkhilGurrapu/tweets2pdf.git
+cd tweets2pdf
 
 # Create virtual environment
 python3 -m venv venv
@@ -723,5 +723,5 @@ MIT License - See LICENSE file for details.
 
 ## Support
 
-- GitHub Issues: https://github.com/AkhilGurrapu/threadsnap/issues
+- GitHub Issues: https://github.com/AkhilGurrapu/tweets2pdf/issues
 - Domain: https://tweets2pdf.com

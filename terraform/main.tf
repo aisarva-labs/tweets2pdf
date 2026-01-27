@@ -1,4 +1,4 @@
-# ThreadSnap - Twitter/X Converter
+# tweets2pdf - Twitter/X Converter
 # Terraform configuration for AWS EC2 deployment
 
 terraform {
@@ -58,7 +58,7 @@ resource "local_file" "ssh_private_key" {
 # Security group
 resource "aws_security_group" "app" {
   name        = "${var.app_name}-${var.environment}-sg"
-  description = "Security group for ThreadSnap app"
+  description = "Security group for tweets2pdf app"
 
   # SSH access
   ingress {
@@ -148,14 +148,14 @@ resource "aws_instance" "app" {
       shared-mime-info
 
     # Create app user
-    useradd -m -s /bin/bash threadsnap || true
+    useradd -m -s /bin/bash tweets2pdf || true
 
     # Create app directory
-    mkdir -p /opt/threadsnap
-    chown threadsnap:threadsnap /opt/threadsnap
+    mkdir -p /opt/tweets2pdf
+    chown tweets2pdf:tweets2pdf /opt/tweets2pdf
 
     # Mark instance as ready for deployment
-    touch /opt/threadsnap/.ready
+    touch /opt/tweets2pdf/.ready
 
     echo "Instance initialization complete"
   EOF

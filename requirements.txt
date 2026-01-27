@@ -1,4 +1,4 @@
-# ThreadSnap - Twitter/X to PDF Converter
+# tweets2pdf - Twitter/X to PDF Converter
 
 # Web framework
 Flask>=3.0.0
