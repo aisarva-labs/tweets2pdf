@@ -24,9 +24,8 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
 
-      - name: Deploy to EC2
+      - name: Create deployment package
         run: |
-          # Create deployment package (ignore tar warning about changed files)
           tar -czf deploy.tar.gz \
             --exclude='.git' \
             --exclude='terraform' \
@@ -38,104 +37,105 @@ jobs:
             --exclude='.claude' \
             . || [[ $? -eq 1 ]]
 
-          # Upload to server
+      - name: Upload to server
+        run: |
           scp -i ~/.ssh/deploy_key deploy.tar.gz ${EC2_USER}@${EC2_HOST}:/tmp/
 
-          # Deploy on server
-          ssh -i ~/.ssh/deploy_key ${EC2_USER}@${EC2_HOST} 'bash -s' << 'ENDSSH'
-            set -e
+      - name: Setup server (first deploy only)
+        run: |
+          ssh -i ~/.ssh/deploy_key ${EC2_USER}@${EC2_HOST} 'bash -s' << 'SCRIPT'
+          # Setup app directory if first deploy
+          if [ ! -d /opt/tweets2pdf/app ]; then
+            echo "First deploy - setting up application..."
+            sudo mkdir -p /opt/tweets2pdf/app
+            sudo chown -R tweets2pdf:tweets2pdf /opt/tweets2pdf
+            sudo -u tweets2pdf python3 -m venv /opt/tweets2pdf/app/venv
+          fi
 
-            # Setup app directory if first deploy
-            if [ ! -d /opt/tweets2pdf/app ]; then
-              echo "First deploy - setting up application..."
-              sudo mkdir -p /opt/tweets2pdf/app
-              sudo chown -R tweets2pdf:tweets2pdf /opt/tweets2pdf
+          # Setup systemd service if not exists
+          if [ ! -f /etc/systemd/system/tweets2pdf.service ]; then
+            echo "Creating systemd service..."
+            cat << 'SYSTEMD' | sudo tee /etc/systemd/system/tweets2pdf.service > /dev/null
+          [Unit]
+          Description=tweets2pdf - Twitter/X Converter
+          After=network.target
 
-              # Create venv
-              sudo -u tweets2pdf python3 -m venv /opt/tweets2pdf/app/venv
-            fi
+          [Service]
+          User=tweets2pdf
+          Group=tweets2pdf
+          WorkingDirectory=/opt/tweets2pdf/app
+          Environment="PATH=/opt/tweets2pdf/app/venv/bin"
+          ExecStart=/opt/tweets2pdf/app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:5000 --timeout 120 web.app:app
+          Restart=always
+          RestartSec=5
 
-            # Setup systemd service if not exists
-            if [ ! -f /etc/systemd/system/tweets2pdf.service ]; then
-              echo "Creating systemd service..."
-              sudo tee /etc/systemd/system/tweets2pdf.service > /dev/null <<EOF
-[Unit]
-Description=tweets2pdf - Twitter/X Converter
-After=network.target
+          [Install]
+          WantedBy=multi-user.target
+          SYSTEMD
+            sudo systemctl daemon-reload
+            sudo systemctl enable tweets2pdf
+          fi
 
-[Service]
-User=tweets2pdf
-Group=tweets2pdf
-WorkingDirectory=/opt/tweets2pdf/app
-Environment="PATH=/opt/tweets2pdf/app/venv/bin"
-ExecStart=/opt/tweets2pdf/app/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:5000 --timeout 120 web.app:app
-Restart=always
-RestartSec=5
+          # Setup nginx if not configured
+          if [ ! -f /etc/nginx/sites-available/tweets2pdf ]; then
+            echo "Configuring nginx..."
+            cat << 'NGINXCONF' | sudo tee /etc/nginx/sites-available/tweets2pdf > /dev/null
+          server {
+              listen 80;
+              server_name tweets2pdf.com www.tweets2pdf.com _;
+              client_max_body_size 10M;
+              location / {
+                  proxy_pass http://127.0.0.1:5000;
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto $scheme;
+                  proxy_read_timeout 120s;
+                  proxy_connect_timeout 120s;
+              }
+          }
+          NGINXCONF
+            sudo ln -sf /etc/nginx/sites-available/tweets2pdf /etc/nginx/sites-enabled/
+            sudo rm -f /etc/nginx/sites-enabled/default
+            sudo nginx -t && sudo systemctl reload nginx
+          fi
+          SCRIPT
 
-[Install]
-WantedBy=multi-user.target
-EOF
-              sudo systemctl daemon-reload
-              sudo systemctl enable tweets2pdf
-            fi
+      - name: Deploy application
+        run: |
+          ssh -i ~/.ssh/deploy_key ${EC2_USER}@${EC2_HOST} 'bash -s' << 'SCRIPT'
+          set -e
+          cd /opt/tweets2pdf
 
-            # Setup nginx if not configured
-            if [ ! -f /etc/nginx/sites-available/tweets2pdf ]; then
-              echo "Configuring nginx..."
-              sudo tee /etc/nginx/sites-available/tweets2pdf > /dev/null <<EOF
-server {
-    listen 80;
-    server_name tweets2pdf.com www.tweets2pdf.com _;
+          # Backup current version
+          sudo cp -r app app.backup.$(date +%Y%m%d_%H%M%S) 2>/dev/null || true
 
-    client_max_body_size 10M;
+          # Extract new version
+          cd app
+          sudo tar -xzf /tmp/deploy.tar.gz
+          sudo chown -R tweets2pdf:tweets2pdf .
 
-    location / {
-        proxy_pass http://127.0.0.1:5000;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 120s;
-        proxy_connect_timeout 120s;
-    }
-}
-EOF
-              sudo ln -sf /etc/nginx/sites-available/tweets2pdf /etc/nginx/sites-enabled/
-              sudo rm -f /etc/nginx/sites-enabled/default
-              sudo nginx -t && sudo systemctl reload nginx
-            fi
+          # Install dependencies
+          sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && pip install -r requirements.txt --quiet'
 
-            cd /opt/tweets2pdf
+          # Install playwright browsers
+          sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && playwright install chromium' || true
 
-            # Backup current version
-            sudo cp -r app app.backup.$(date +%Y%m%d_%H%M%S) 2>/dev/null || true
+          # Generate favicon assets
+          sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && python scripts/generate_favicons.py' || echo "Favicon generation skipped"
 
-            # Extract new version
-            cd app
-            sudo tar -xzf /tmp/deploy.tar.gz
-            sudo chown -R tweets2pdf:tweets2pdf .
+          # Restart the service
+          sudo systemctl restart tweets2pdf
 
-            # Install dependencies
-            sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && pip install -r requirements.txt --quiet'
+          # Wait and check health
+          sleep 5
+          curl -s http://localhost:5000/api/health || echo "Health check pending..."
 
-            # Install playwright browsers
-            sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && playwright install chromium' || true
+          # Cleanup
+          rm /tmp/deploy.tar.gz
 
-            # Generate favicon assets
-            sudo -u tweets2pdf bash -c 'cd /opt/tweets2pdf/app && source venv/bin/activate && python scripts/generate_favicons.py' || echo "Favicon generation skipped"
-
-            # Restart the service
-            sudo systemctl restart tweets2pdf
-
-            # Wait and check health
-            sleep 5
-            curl -s http://localhost:5000/api/health || echo "Health check pending..."
-
-            # Cleanup
-            rm /tmp/deploy.tar.gz
-
-            echo "Deploy complete!"
-          ENDSSH
+          echo "Deploy complete!"
+          SCRIPT
 
       - name: Verify deployment
         run: |
