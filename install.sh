@@ -74,7 +74,7 @@ echo "Installing Playwright and Chromium..."
 playwright install chromium --with-deps
 
 echo ""
-echo "Installing twitterconvert..."
+echo "Installing tweets2pdf..."
 pip install -e .
 
 echo ""
@@ -87,5 +87,5 @@ echo "To convert a tweet:"
 echo "  python -m src https://x.com/user/status/123 -o tweet.pdf"
 echo ""
 echo "Or after installation:"
-echo "  twitterconvert https://x.com/user/status/123 -o tweet.pdf"
+echo "  tweets2pdf https://x.com/user/status/123 -o tweet.pdf"
 echo ""

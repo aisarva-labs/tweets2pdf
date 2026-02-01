@@ -119,7 +119,7 @@
 ## Project Structure
 
 ```
-twitterconvert/
+tweets2pdf/
 ├── src/                          # Core library
 │   ├── __init__.py              # Package init, version
 │   ├── __main__.py              # Entry point for `python -m`
@@ -355,7 +355,7 @@ Key CSS classes:
 ### CLI Flow
 
 ```bash
-$ twitterconvert https://x.com/user/status/123 -o tweet.pdf --thread
+$ tweets2pdf https://x.com/user/status/123 -o tweet.pdf --thread
 
 1. Parse arguments (Click)
 2. Validate URL
@@ -567,7 +567,7 @@ The `.github/workflows/deploy.yml` workflow:
 ### CLI Options
 
 ```
-Usage: twitterconvert [OPTIONS] URL
+Usage: tweets2pdf [OPTIONS] URL
 
 Options:
   -o, --output PATH        Output file path
@@ -676,7 +676,7 @@ python -m web.app
 flask --app web.app run --debug
 
 # Run CLI
-twitterconvert https://x.com/user/status/123 -o test.pdf
+tweets2pdf https://x.com/user/status/123 -o test.pdf
 ```
 
 ### Testing

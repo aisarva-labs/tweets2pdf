@@ -102,19 +102,19 @@ def main(
 
     \b
       # Convert a tweet to PDF
-      twitterconvert https://x.com/user/status/123 -o tweet.pdf
+      tweets2pdf https://x.com/user/status/123 -o tweet.pdf
 
     \b
       # Convert with thread
-      twitterconvert https://x.com/user/status/123 --thread -o thread.pdf
+      tweets2pdf https://x.com/user/status/123 --thread -o thread.pdf
 
     \b
       # Convert to Markdown
-      twitterconvert https://x.com/user/status/123 --type md -o tweet.md
+      tweets2pdf https://x.com/user/status/123 --type md -o tweet.md
 
     \b
       # Convert to EPUB for e-readers
-      twitterconvert https://x.com/user/status/123 --type epub -o tweet.epub
+      tweets2pdf https://x.com/user/status/123 --type epub -o tweet.epub
     """
     # Validate URL
     if not url.startswith(("https://twitter.com/", "https://x.com/", "http://twitter.com/", "http://x.com/")):

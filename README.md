@@ -16,8 +16,8 @@ Convert Twitter/X posts to clean, article-style PDFs and other formats. No Twitt
 ### Quick Install (Ubuntu/Debian)
 
 ```bash
-git clone https://github.com/yourusername/twitterconvert.git
-cd twitterconvert
+git clone https://github.com/yourusername/tweets2pdf.git
+cd tweets2pdf
 chmod +x install.sh
 ./install.sh
 ```
@@ -58,7 +58,7 @@ playwright install chromium
 python -m src https://x.com/user/status/1234567890 -o tweet.pdf
 
 # Or use the command after installation
-twitterconvert https://x.com/user/status/1234567890 -o tweet.pdf
+tweets2pdf https://x.com/user/status/1234567890 -o tweet.pdf
 ```
 
 ### Output Formats
@@ -109,8 +109,8 @@ This tool is designed to run on AWS EC2 instances, including the cost-effective 
 ssh ec2-user@your-instance
 
 # Clone and install
-git clone https://github.com/yourusername/twitterconvert.git
-cd twitterconvert
+git clone https://github.com/yourusername/tweets2pdf.git
+cd tweets2pdf
 ./install.sh
 
 # Activate environment and run

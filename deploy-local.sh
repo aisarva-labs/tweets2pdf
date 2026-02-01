@@ -30,8 +30,8 @@ check_prerequisites() {
     fi
 
     # Check AWS credentials
-    if ! aws sts get-caller-identity --profile twitterconvert &> /dev/null; then
-        error "AWS credentials not configured. Run: aws configure --profile twitterconvert"
+    if ! aws sts get-caller-identity --profile tweets2pdf &> /dev/null; then
+        error "AWS credentials not configured. Run: aws configure --profile tweets2pdf"
     fi
 
     log "Prerequisites check passed!"

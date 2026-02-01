@@ -1,4 +1,4 @@
-"""Setup script for twitterconvert."""
+"""Setup script for tweets2pdf."""
 
 from setuptools import setup, find_packages
 from pathlib import Path
@@ -10,19 +10,19 @@ if readme_path.exists():
     long_description = readme_path.read_text(encoding="utf-8")
 
 setup(
-    name="twitterconvert",
+    name="tweets2pdf",
     version="1.0.0",
     description="Convert Twitter/X posts to clean, readable PDFs and other formats",
     long_description=long_description,
     long_description_content_type="text/markdown",
     author="Your Name",
     author_email="your.email@example.com",
-    url="https://github.com/yourusername/twitterconvert",
+    url="https://github.com/yourusername/tweets2pdf",
     license="MIT",
     packages=find_packages(),
-    package_dir={"twitterconvert": "src"},
+    package_dir={"tweets2pdf": "src"},
     package_data={
-        "twitterconvert": ["../templates/*.html", "../templates/*.css"],
+        "tweets2pdf": ["../templates/*.html", "../templates/*.css"],
     },
     include_package_data=True,
     python_requires=">=3.9",
@@ -37,7 +37,7 @@ setup(
     ],
     entry_points={
         "console_scripts": [
-            "twitterconvert=src.cli:main",
+            "tweets2pdf=src.cli:main",
         ],
     },
     classifiers=[

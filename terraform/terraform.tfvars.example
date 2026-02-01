@@ -2,7 +2,7 @@
 
 # AWS Configuration
 aws_region  = "us-east-2"
-aws_profile = "twitterconvert"
+aws_profile = "tweets2pdf"
 
 # Instance Configuration
 instance_type = "t3.small"  # 2GB RAM - upgrade to t3.medium for more traffic

@@ -10,7 +10,7 @@ variable "aws_region" {
 variable "aws_profile" {
   description = "AWS CLI profile to use"
   type        = string
-  default     = "twitterconvert"
+  default     = "tweets2pdf"
 }
 
 variable "instance_type" {

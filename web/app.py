@@ -26,7 +26,7 @@ app = Flask(__name__,
 CORS(app)
 
 # Temp directory for generated files (cleaned up after download)
-TEMP_DIR = Path(tempfile.gettempdir()) / "twitterconvert"
+TEMP_DIR = Path(tempfile.gettempdir()) / "tweets2pdf"
 TEMP_DIR.mkdir(exist_ok=True)
 
 

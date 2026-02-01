@@ -1,4 +1,4 @@
-"""Entry point for running twitterconvert as a module."""
+"""Entry point for running tweets2pdf as a module."""
 
 from .cli import main
 
