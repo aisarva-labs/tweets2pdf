@@ -6,9 +6,8 @@ Convert Twitter/X posts to clean, article-style PDFs and other formats. No Twitt
 
 - **Clean output** - Article-style formatting, no Twitter UI chrome
 - **Multiple formats** - PDF, HTML, Markdown, EPUB, JSON
-- **Thread support** - Extract entire threads with `--thread` flag
+- **Thread support** - `--thread` exports a thread as far as X shows it signed out. X can hide replies, so check the last one
 - **Image embedding** - Automatically downloads and embeds images
-- **Lightweight** - Runs on AWS t2.micro/m7i-flex instances
 - **Public tweets only** - No authentication required
 
 ## Installation
@@ -16,7 +15,7 @@ Convert Twitter/X posts to clean, article-style PDFs and other formats. No Twitt
 ### Quick Install (Ubuntu/Debian)
 
 ```bash
-git clone https://github.com/yourusername/tweets2pdf.git
+git clone https://github.com/aisarva-labs/tweets2pdf.git
 cd tweets2pdf
 chmod +x install.sh
 ./install.sh
@@ -109,7 +108,7 @@ This tool is designed to run on AWS EC2 instances, including the cost-effective 
 ssh ec2-user@your-instance
 
 # Clone and install
-git clone https://github.com/yourusername/tweets2pdf.git
+git clone https://github.com/aisarva-labs/tweets2pdf.git
 cd tweets2pdf
 ./install.sh
 

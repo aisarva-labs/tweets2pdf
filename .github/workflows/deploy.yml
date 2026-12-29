@@ -34,7 +34,6 @@ jobs:
             --exclude='__pycache__' \
             --exclude='.env' \
             --exclude='*.pem' \
-            --exclude='.claude' \
             . || [[ $? -eq 1 ]]
 
       - name: Upload to server
