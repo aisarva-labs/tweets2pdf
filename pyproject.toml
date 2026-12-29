@@ -37,8 +37,8 @@ dependencies = [
 tweets2pdf = "src.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/yourusername/tweets2pdf"
-Repository = "https://github.com/yourusername/tweets2pdf"
+Homepage = "https://github.com/aisarva-labs/tweets2pdf"
+Repository = "https://github.com/aisarva-labs/tweets2pdf"
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -17,7 +17,7 @@ setup(
     long_description_content_type="text/markdown",
     author="Your Name",
     author_email="your.email@example.com",
-    url="https://github.com/yourusername/tweets2pdf",
+    url="https://github.com/aisarva-labs/tweets2pdf",
     license="MIT",
     packages=find_packages(),
     package_dir={"tweets2pdf": "src"},
